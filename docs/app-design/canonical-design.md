@@ -48,40 +48,32 @@ must never read as decided (LL-31).
   surface; no "regulated advice to others" question).
 - **`<1.3>` Cost model = billed per-use** (D-TRADE-004), but at **personal scale** — a spend GUARD
   (cap + visibility), not a SaaS-grade metered-chokepoint/billing-reconciliation system. See `<3.2>`.
-- **`<1.4>` Phase 2 — 🔒 RESOLVED (D-TRADE-045, 2026-09-06): boundary set by ADR-0003, ratified as to shape.**
-  Phase 2 = a from-scratch **predictive breakout-occurrence model** (predict, from day-`t` information only,
-  whether a name breaks out on `t+1`), over a broad small-cap daily panel (needs both breakout and
-  non-breakout days — Phase 1's event-defined cohort cannot train it), composed with Phase-1's validated
-  trailing-stop **exit** for P&L. OUT of scope: anything Phase 1 owns (detector/exit validation), options,
-  live execution, any multi-tenant surface, automatic adoption of externally-built components (`<2.2>`-style
-  gate, D-TRADE-032/ADR-0003 §7), and execution of Phase 2 itself (scoping ≠ build authorization).
-  **`breakout_model` disposition (D-TRADE-033's held pipeline): REWORK** — the label/walk-forward-harness
-  engineering carries forward; the data layer is rebuilt on `helm/ingest` (not the ungoverned Polygon-direct
-  original); features admitted feature-by-feature through validation, not because they're already coded;
-  catalyst features re-tested live first. **Reused code does NOT inherit validation** (ADR-0003 §3,
-  AIQ-co-signed) — full independent-validation discipline applies to the model's real-data output regardless
-  of code reuse. **Validation bar: D-TRADE-021 applies WITH MODIFICATION** for a classifier — OOS EV net of
-  costs exited via Phase-1's trailing stop vs. one named primary baseline, fold-consistency AND ≥30-model-seed
-  sensitivity replacing seed-shuffle agreement (numbers pre-registered at Phase-2 entry, not set here).
-  **Entry conditions:** the ONE hard dependency is Leg B (D-TRADE-042) validated/fully characterized — full
-  Phase-1 closure is NOT a blanket prerequisite. Full text + the 3 additive refinements still landing before
-  numbers are pre-registered: `docs/adr/ADR-0003-phase2-scope.md`. **Build/train/data-pull for `breakout_model`
-  remains NOT authorized** — D-TRADE-010 stays in force for it; this resolves scope only.
+- **`<1.4>` Phase 2 — 🔒 RESOLVED (D-TRADE-045, 2026-09-06; revised D-TRADE-046, ratified 2026-12-11).**
+  Phase 2 = a from-scratch **predictive model** that ranks, from day-`t` information only, which names on the
+  night's panel are worth entering at the next session's open. **`breakout_model` is LIFTED for research and
+  backtesting only, in shadow (D-TRADE-046)** — nothing is wired into the live scanner and nothing live changes.
+  **Label:** a trade result — reaches +40% from the entry before −15%. **Entry:** the open of the first
+  regular-session minute bar with a trade, 09:30–09:34 ET on `t+1`; no such bar = not entered, no trade on
+  either side, counted and reported. **Exit / scorer:** the live trade-side exit rule (CASE 1) scores, 0.5% cost
+  per trade; Phase-1's trailing stop is reported beside it, never judged (answers E-1's escalation — Leg B
+  DROPPED under a disclosed confound). **Panel (first tests), rule (a):** day-`t` regular-session close ≥ 1.10 ×
+  prior close from raw prices (exact +10.00% kept), close $0.25–$20.00, 5,000+ shares, common/ADR, float ≤ 50M
+  where point-in-time (unknown kept, flagged), rebuilt from full-market daily bars; it covers about 4 in 10 of
+  the names the screen lists intraday, and every report says so. **Bar:** P1–P7 (D-TRADE-046) — primary
+  baseline the plain scanner list, no-trade a required floor; precision at an actionable recall reported, not
+  judged. **Seats:** builder PMT, judge CCL (re-derives from the raw pack without the builder's code), Lead
+  seat PML. **Data:** E-3 closed — the first tests run on LC's data packs, one pull per test by LC
+  (D-TRADE-046 notes 2, 3, 7); ADR-0003 §3.1 (data layer rebuilt on `helm/ingest`) stands for any later pull.
+  OUT of scope: anything Phase 1 owns (detector/exit validation), options, live execution, any multi-tenant
+  surface, automatic adoption of externally-built components (`<2.2>`-style gate, D-TRADE-032/ADR-0003 §7).
+  **`breakout_model` disposition: REWORK** (ADR-0003 §3) — label/walk-forward-harness engineering may carry
+  forward; features admitted one by one through validation, not because they are already coded; catalyst
+  features re-tested live first. **Reused code does NOT inherit validation** (ADR-0003 §3, AIQ-co-signed).
+  Full text: `docs/adr/ADR-0003-phase2-scope.md` (§12 names every variable D-TRADE-046 replaced) and
+  `docs/decisions-log.md` D-TRADE-046 with filing notes 1–7.
   🔒 **Standing rule (D-TRADE-043, ratified):** scoping/design work is NOT gated by an open D-TRADE-010-class
   build freeze — only build/train/data-pull actions are (precedent: ADR-0001 was authored and design-ratified
-  while D-TRADE-010 was fully in force). This is why Phase 2 scoping ran in parallel with canonical Phase 1's
-  own closing CV run (D-TRADE-042) rather than waiting for Phase 1 closure.
-  🔒 **REVISED (D-TRADE-046, ratified 2026-12-11): `breakout_model` Phase 2 LIFTED for research/backtest
-  only, in shadow** — nothing wired into the live scanner; nothing live changes. Three variables above are
-  replaced for the first tests: **LABEL** — "breaks out on `t+1`" → a trade result: reaches +40% from the
-  next session's open (the first regular-session minute bar with a trade, 09:30–09:34 ET; none = not entered,
-  no trade on either side) before −15%. **EXIT / SCORER** — "Phase-1's validated trailing-stop exit" → the
-  live trade-side exit rule (CASE 1) scores; Phase-1's trailing stop is reported beside it, not judged (E-1
-  escalation answered: Leg B DROPPED under a disclosed confound). **PANEL** — "broad small-cap daily panel" →
-  rule (a): day-`t` regular-session close ≥ 1.10 × prior close (raw prices, exact +10.00% kept), close
-  $0.25–$20.00, 5,000+ shares, common/ADR, float ≤ 50M where point-in-time (unknown kept, flagged), rebuilt
-  from full-market daily bars. Seats: builder PMT, judge CCL, Lead seat PML. Pass numbers P1–P7 per
-  D-TRADE-046. Full text + filing notes 1–7: `docs/decisions-log.md` D-TRADE-046; ADR-0003 §12.
+  while D-TRADE-010 was fully in force).
 
 ## 2 · Domain / data
 - **`<2.1>` External providers.**
