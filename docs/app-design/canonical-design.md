@@ -71,6 +71,17 @@ must never read as decided (LL-31).
   build freeze — only build/train/data-pull actions are (precedent: ADR-0001 was authored and design-ratified
   while D-TRADE-010 was fully in force). This is why Phase 2 scoping ran in parallel with canonical Phase 1's
   own closing CV run (D-TRADE-042) rather than waiting for Phase 1 closure.
+  🔒 **REVISED (D-TRADE-046, ratified 2026-12-11): `breakout_model` Phase 2 LIFTED for research/backtest
+  only, in shadow** — nothing wired into the live scanner; nothing live changes. Three variables above are
+  replaced for the first tests: **LABEL** — "breaks out on `t+1`" → a trade result: reaches +40% from the
+  next session's open (the first regular-session minute bar with a trade, 09:30–09:34 ET; none = not entered,
+  no trade on either side) before −15%. **EXIT / SCORER** — "Phase-1's validated trailing-stop exit" → the
+  live trade-side exit rule (CASE 1) scores; Phase-1's trailing stop is reported beside it, not judged (E-1
+  escalation answered: Leg B DROPPED under a disclosed confound). **PANEL** — "broad small-cap daily panel" →
+  rule (a): day-`t` regular-session close ≥ 1.10 × prior close (raw prices, exact +10.00% kept), close
+  $0.25–$20.00, 5,000+ shares, common/ADR, float ≤ 50M where point-in-time (unknown kept, flagged), rebuilt
+  from full-market daily bars. Seats: builder PMT, judge CCL, Lead seat PML. Pass numbers P1–P7 per
+  D-TRADE-046. Full text + filing notes 1–7: `docs/decisions-log.md` D-TRADE-046; ADR-0003 §12.
 
 ## 2 · Domain / data
 - **`<2.1>` External providers.**

@@ -176,3 +176,22 @@ D-TRADE-032/033 kept re-hitting.
 ## 11 · For a later revision (A6a/A6b)
 A revision names every removed decision variable and partitions changed inputs into repairs vs re-resolutions
 (LL-51), same discipline as ADR-0001 §13.
+
+## 12 · Revision R1 — D-TRADE-046 (decided 2026-12-10, ratified by the Director 2026-12-11)
+Filed by CCL on the Director's assignment (recorded departure from the Architect's write-lane, protocol 13).
+Per §11, each removed decision variable is named; all four are **re-resolutions by Director decision**, none
+is a repair. Everything not named here stands.
+
+| § | Variable removed | Replaced by (D-TRADE-046) |
+|---|---|---|
+| §2 | Label: `breakout(t)` — next-day intraday gain ≥ threshold AND rel-vol ≥ threshold | A trade result: reaches +40% from the next session's open before −15%. Entry = open of the first regular-session minute bar with a trade, 09:30–09:34 ET (note 4); none = not entered, no trade on either side (note 5). |
+| §2 / §5 | Panel: broad small-cap daily panel | For the first tests: rule (a) — day-`t` close ≥ 1.10 × prior close from raw prices (exact +10.00% kept), close $0.25–$20.00, 5,000+ shares, common/ADR, float ≤ 50M where point-in-time (unknown kept, flagged), rebuilt from full-market daily bars. Covers about 4 in 10 of the names the screen lists intraday (note 6). |
+| §4 | Exit for the EV bar: Phase-1's validated trailing stop | The live trade-side exit rule (CASE 1) scores; Phase-1's trailing stop reported beside it, not judged. |
+| §4 | Baseline: one of no-trade / base-rate entry (D-TRADE-045 refinement 1 recommended no-trade primary) | Primary = base-rate entry (plain scanner list); no-trade a required floor (P1). Recorded departure from refinement 1; stricter than either alone. |
+| §4 / OP-1 | Bar numbers open | P1–P7 per PML-002 §6 as amended by PML-004, co-signed by LC, ratified in D-TRADE-046. Precision at an actionable recall reported, not judged. |
+| §6 E-1 | Hard dependency: Leg B validated or fully characterized | Characterized, not validated; escalation answered by the CASE 1 scorer choice. |
+| §6 E-3 | Data preconditions open | Closed (note 3): one pull by LC after 8:00 PM ET; call cap removed (note 7). |
+| §6 E-4 | Director build-GO not given | Given for research/backtest in shadow, effective on ratification of D-TRADE-046. |
+| §6 E-5 | AI/ML builds; AIQ re-derives from raw | Builder PMT; judge CCL (re-derives from the raw pack without the builder's code). |
+
+Source: `docs/decisions-log.md` D-TRADE-046 and its filing notes 1–7.
