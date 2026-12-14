@@ -744,3 +744,14 @@ opens no path to builder material. Re-run before each breakout_model test.
 **Recorded this session:** D-TRADE-047 (call volume answered by the unlimited plan; rate limit and NN-8
 still open; ledger item 3 narrowed to the licence-tier check, not closed) and D-TRADE-048 (standing backup
 judge Trade AIQ). Ledger item 12 updated: Test 0 closed, P7 PASS (CCL-004).
+
+### [CCL, Lead 4 function · 2026-12-14] Dispatch: Trade - QA, phase-exit reproduction of D-TRADE-042/044
+The last step of D-TRADE-042's chain, never dispatched by the outgoing Lead (CCD-001 item 1). Inside that
+chain, so no new GO (CCD ruling, CCD-006 §4.3). Route: only CCD's session is reachable from CCL's chat
+(read-only session listing, 2026-12-14 1:10 PM ET), so the dispatch text went to CCD in CCL-009 for
+word-for-word delivery, labelled "From CCL (Lead 4), via CCD". The full text is in CCL-009 §2.
+Task: on a clone current with origin/main, run `python scripts/gate/run.py` (every leg ARMED or
+exit-visible SKIP) and reproduce the Phase 1 headline under D-TRADE-044's armed floor
+(`helm/validation/run_phase1_cv.py`, `helm/validation/audit/stage4_d044_verification.py`). Expected: Leg A
+0 CLEARED / 12 DROPPED / 0 VOID / 15 UNMEASURED; Leg B 0 / 8 / 0 / 0. Report to CCL. HELM Phase 1 only;
+nothing of breakout_model.
