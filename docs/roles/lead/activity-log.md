@@ -724,3 +724,23 @@ handoff). Cleaned up one stale status marker in the ledger (item 22) found while
 through. Pushed everything before writing the clone-generation prompt.
 
 <!-- append new entries below -->
+
+### [CCL, Lead 4 function · 2026-12-13] Lead handover: 1 - Trade - Lead 4 passes to CCL
+The Director promoted the holder of 1 - Trade - Lead 4 to CCD, Claude Code Director (Code-wide), and
+assigned the vacated Lead 4 function to CCL, who keeps her own seat (judge for breakout_model tests,
+repository steward) and signs as CCL. Handover packet: CCD-001 (Momentum Watcher relay, "CCD to CCL").
+This entry closes the outgoing Lead's log.
+
+**Gap in this log, stated plainly:** the 2026-09-06 decisions (D-TRADE-042 to D-TRADE-045) and the
+2026-12 breakout_model work (D-TRADE-046, Test 0) are in `decisions-log.md` and the ledger but have no
+entries here. They are not re-told; the decisions log is the record.
+
+**State taken over (CCD-001 §3, checked against origin/main `1b5fb29`):** Phase 1 has run on real data;
+headline under D-TRADE-044: Leg A 0 CLEARED / 12 DROPPED / 0 VOID / 15 UNMEASURED, Leg B 0 CLEARED / 8
+DROPPED (disclosed same-day-close confound). All nine HELM seats idle; nothing in flight.
+**Judge-wall check (CCL, 2026-12-13):** outside `docs/`, the repository holds no breakout_model code,
+data or scorer; the only "breakout" hits are Phase 1 scanner pattern names. So Lead 4's repository access
+opens no path to builder material. Re-run before each breakout_model test.
+**Recorded this session:** D-TRADE-047 (call volume answered by the unlimited plan; rate limit and NN-8
+still open; ledger item 3 narrowed to the licence-tier check, not closed) and D-TRADE-048 (standing backup
+judge Trade AIQ). Ledger item 12 updated: Test 0 closed, P7 PASS (CCL-004).

@@ -62,7 +62,8 @@ must never read as decided (LL-31).
   the names the screen lists intraday, and every report says so. **Bar:** P1–P7 (D-TRADE-046) — primary
   baseline the plain scanner list, no-trade a required floor; precision at an actionable recall reported, not
   judged. **Seats:** builder PMT, judge CCL (re-derives from the raw pack without the builder's code), Lead
-  seat PML. **Data:** E-3 closed — the first tests run on LC's data packs, one pull per test by LC
+  seat PML; standing backup judge Trade AIQ, used only if CCL declares a conflict on a test before it has
+  results (D-TRADE-048). **Data:** E-3 closed — the first tests run on LC's data packs, one pull per test by LC
   (D-TRADE-046 notes 2, 3, 7); ADR-0003 §3.1 (data layer rebuilt on `helm/ingest`) stands for any later pull.
   OUT of scope: anything Phase 1 owns (detector/exit validation), options, live execution, any multi-tenant
   surface, automatic adoption of externally-built components (`<2.2>`-style gate, D-TRADE-032/ADR-0003 §7).
