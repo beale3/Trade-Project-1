@@ -2133,3 +2133,26 @@ Pushed. All three D-TRADE-035/036/039 "ADR-0001 — named, not yet done" propaga
   constraint governs my *fix* and the step-2 control, not a pre-existing self-reverting mechanism).
 - Committed locally, **not pushed** per CCL's instruction (push goes to CCD for the protocol-17 check).
   `harness-design.md` leg-3 row + §B.1 runner shape updated. Reported to CCL by message.
+
+### QA -- phase-exit re-run after F-3's fix (2026-12-15, HEAD `aadc36d`)
+
+- Full report: `docs/roles/qa/stage4-phase-exit-report.md`. Dispatched by CCL direct (D-TRADE-049 r1).
+- **Gate exit 0, all 7 legs reporting for the first time** (K + 3 ARMED->PASS; T/G/lint/unit/C
+  exit-visible SKIP). `cv_reproducibility.py --selftest` exit 0, tree clean after. Phase 1 headline
+  reproduces: Leg A **0/12/0/15**, Leg B **0/8/0/0**, verification **8/8**, and
+  `phase1_cv_results.json` **byte-identical** (`sha256 bf39bb2f...5340`), re-confirmed after both controls.
+- F-3 **closed**. DevOps's fix went beyond what I scoped: leg 3 gained a case isolating D-044's
+  symmetric half, and the runner is crash-safe. My **NC-1** armed the half nobody had: the `payload()`
+  except-branch (CCD's control covers `checker()`; F-3's TypeError came from the run function). Leg 3
+  reported FAIL *and the four later legs still reported* -- exactly F-3's missing behaviour.
+- **New finding F-4 (SEV3 proposed, CCL's call).** NC-2 mutated the ratified constant rather than a
+  clause: `MIN_SUPPORT = 30 -> 29` in `bar.py`. **The armed gate stayed GREEN (exit 0).** Leg 3's cases
+  use 5 and 40, so they bind the floor's shape, not its value. `stage4_d044_verification.py` *does*
+  catch it (7/8) but is not a gate leg. The headline and results JSON are byte-identical under the
+  mutation -- so reproduction cannot surface it either (LL-40). Fix is DevOps's: arm stage4 as a leg
+  (binds all 8 tests) or add the 29/30 boundary cases to leg 3. **Not fixed here** -- QA never fixes the
+  code under test.
+- Both controls working-tree only, reverted via `git checkout --`, clean tree confirmed; nothing staged.
+- NOT COVERED is in the report: real-data NN-9 mandate still open (fixture data only, no provider
+  calls); armed surface is only {K, 3}; MIN_SUPPORT's value unbound by the gate.
+- Committed locally, **not pushed**, per CCL.
