@@ -2221,3 +2221,28 @@ edit `bar.py` in the **working tree only**, reverted and verified clean, which C
   tree, direct and `--selftest`, under `-I`.
 - Committed locally, **not pushed** per CCL's instruction. `harness-design.md` §B.1 + leg-3 row updated.
   Reported to CCL by message.
+
+### QA -- F-4 (SEV3) closure verification (2026-12-15, HEAD `246f6cf`)
+
+- Full report: `docs/roles/qa/f4-closure-verification.md`. Dispatched by CCL direct; ledger item 26.
+- HEAD `246f6cf` + tree `e1319142...` match CCL's `ls-remote`; `6bc2538` confirmed an unmodified
+  ancestor. All runs under `python -I` as dispatched.
+- **Clean gate exit 0**, leg 3 ARMED->PASS with **10 PASS lines** including all three boundary cases.
+- **Control `MIN_SUPPORT = 30 -> 29`: exit 1**, leg 3 FAIL on *both* MINUS-ONE cases. Reverted, floor
+  reads 30, `helm/` and whole tree clean, gate exit 0 again. **The mutation that passed silently at
+  `aadc36d` now fails -- F-4 CLOSED.** Optional `30 -> 31`: exit 1, ON-THE-FLOOR case FAILs; reverted.
+- **The value is pinned uniquely, not just bracketed:** `(29,40)` and `(40,29)` require
+  `MIN_SUPPORT > 29`, `(30,30)` requires `MIN_SUPPORT <= 30` -- so exactly 30 for an integer floor,
+  where the old five cases admitted anything in `6..39`. Verified the cases are **not self-referential**
+  (hardcoded `29/30/40` literals, no read of `bar_mod.MIN_SUPPORT`); had they derived from the constant
+  they would pass at every floor value -- armed in appearance, vacuous in fact (LL-48).
+- **Fix bites without moving the numbers:** headline unchanged (Leg A 0/12/0/15, Leg B 0/8/0/0),
+  `phase1_cv_results.json` still byte-identical (`sha256 bf39bb2f...5340`), stage4 8/8.
+- SEV4 rider verified as a side effect: SKIP reasons now clone-invariant (forward-slashed tracked path
+  where my `1b5fb29`/`aadc36d` transcripts printed backslashes -- the divergence itself, confirmed on
+  Windows), and `--selftest` under `python -I` exits 0 where it previously exited 1 *before testing
+  anything* -- a non-run and a failed control are no longer the same exit code.
+- NOT COVERED: real-data NN-9 mandate still open; armed surface still {K, 3}; a simultaneous edit of
+  `bar.py` plus leg 3's expectations still passes (generic fixture limit, defended by builder!=judge,
+  not by more cases); uniqueness holds for integer floors.
+- Committed locally, **not pushed**, per CCL.
