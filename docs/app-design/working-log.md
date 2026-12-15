@@ -2312,3 +2312,25 @@ un-indexing it.
   and as leg 3's self-test patch target; if the two ever disagree both fail closed, but they are two
   strings. Armed surface is still {K, 3}.
 - Committed locally, **not pushed**, per CCL.
+
+### QA -- item 27 closing check (2026-12-15, HEAD `b4fec2a`)
+
+- Full report: `docs/roles/qa/item27-closure-verification.md`. Dispatched by CCL direct (send-only),
+  per CCD-024. HEAD `b4fec2a` + tree `d68ad931...` confirmed; `b66cf1d` an unmodified ancestor.
+- Clean gate **exit 0**. Control 1 (`git rm --cached` on `helm/validation/engine/leg_b.py`, file left on
+  disk): **exit 1**, `leg 3 ... ABSENT -> FAIL` naming the untracked path, **all other legs still
+  reported**. Restored with `git add`: `git status` clean, gate **exit 0**.
+- Restoration verified past `git status`: index blob `9d04959e...` == `HEAD:leg_b.py`, and
+  `git write-tree` == HEAD tree `d68ad931...` -- the whole index, not just the path I touched.
+- The gate failed on the **index**, not on a missing file (the file stayed on disk and working) --
+  which is the point: an engine in one seat's working tree but absent from the commit must not turn the
+  gate green for anyone else.
+- One check beyond the dispatch: leg 3 run **standalone** under the planted control returns the same
+  RED and **exit 1, not 2** -- the exit-2/SKIP path is genuinely gone and the two entry points agree.
+  A stale standalone path would be F-3's defect class (a second entry point drifting from the armed
+  one), so I ran it rather than reading the comment claiming it (LL-10).
+- NOT COVERED: only `leg_b.py`'s declaration exercised, not `bar.py`'s, and **not** whether
+  `SHIPPED_TARGETS` is complete -- an undeclared shipped target is still silent, and completeness is a
+  judgment DevOps/CCL make, not one the gate can compute about itself. Armed surface still {K, 3}.
+  Real-data NN-9 mandate still open. Headline not re-run (`b4fec2a` touches only `scripts/gate/` + docs).
+- Committed locally, **not pushed**, per CCL.
