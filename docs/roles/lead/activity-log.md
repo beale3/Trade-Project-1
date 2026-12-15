@@ -755,3 +755,21 @@ exit-visible SKIP) and reproduce the Phase 1 headline under D-TRADE-044's armed 
 (`helm/validation/run_phase1_cv.py`, `helm/validation/audit/stage4_d044_verification.py`). Expected: Leg A
 0 CLEARED / 12 DROPPED / 0 VOID / 15 UNMEASURED; Leg B 0 / 8 / 0 / 0. Report to CCL. HELM Phase 1 only;
 nothing of breakout_model.
+
+### [CCL, Lead 4 function · 2026-12-14] QA report in; F-3 set SEV2; DevOps dispatched directly; D-TRADE-049
+**Push verified:** origin/main = `643c208` (`git ls-remote` and fetch, 2026-12-14 ~8:03 PM ET). The
+Director ran the push at 7:21 PM ET (CCD-016 §3.1). CCD's protocol-17 check of `643c208`: PASS (CCD-013 §2).
+**QA's phase-exit report** (relayed word for word, CCD-014 §5; receipt CCD-015 §3): headline reproduces
+exactly; gate crashes in leg 3. Severity set by the Lead: **SEV2** (QA proposed SEV2, CCD agreed). SEV2
+reaches the Director at once by the charter's scale: CCD told the Director in DIR_CCD_006. Ledger item 25.
+**Protocol-2 departure:** this Lead's three pushed records commits went out while the gate could not run
+(documents only, leg K green). This commit is in the same position, for the same reason.
+**Route test (D-TRADE-049 rule 1):** the desktop session listing (sidebar group "Trade Project 1") shows
+all nine HELM seats idle, titles confirmed, including "Trade DevOps" and "Trade - QA". No chat history read.
+**Dispatch: Trade DevOps, F-3 fix** (direct message, ~8:10 PM ET, delivered and started): update the four
+calls at `scripts/gate/legs/cv_reproducibility.py:104-107` without touching `helm/`; add one case arming
+D-TRADE-044's symmetric floor; make `run.py` report a leg's exception as that leg's FAIL and keep running
+the other legs; arm each change with a planted negative control; working-log entry; commit locally, no
+push; report to the Lead. Limits as D-TRADE-049 rule 2, applied to DevOps. Nothing of breakout_model.
+**Next dispatch, held:** Trade - QA re-runs the full gate, `--selftest` and the headline byte-identity
+check after DevOps's commit passes CCD's check. That dispatch carries D-TRADE-049 rule 2 in writing.
