@@ -19,8 +19,9 @@ IMPORTANT DATA LIMITATIONS (read before relying on this):
     broker's scanner, etc.) -- this script doesn't discover them for you.
   - Daily + intraday OHLCV now come from Massive (formerly Polygon.io) via
     its /v2/aggs/ticker/.../range/... endpoint, not yfinance -- requires a
-    MASSIVE_API_KEY (env var, or a massive_api_key.txt file next to this
-    script or one directory up). Massive's history depth is far deeper than
+    MASSIVE_API_KEY in the environment (exported for the run by the per-run
+    launcher, which reads it from the vault -- key files are not read).
+    Massive's history depth is far deeper than
     yfinance's ~60-day 5-minute cap; actual limits depend on your plan tier.
   - "Held up" and "big gainer" thresholds are configurable judgment calls
     (see --gain-threshold and --pullback-threshold) since the source
@@ -43,30 +44,48 @@ import matplotlib.pyplot as plt
 # Data loading
 # ---------------------------------------------------------------------------
 
-def _resolve_massive_api_key() -> str:
+def _resolve_massive_api_key() -> str | None:
     """
-    Resolves the Massive API key: env var first, then a massive_api_key.txt
-    file (checked next to this script, then one directory up -- the repo
-    root when this script lives under tools/). Returns None if not found
-    anywhere. Caches into the environment once found, so it's read at most
-    once per process.
+    The Massive API key from the MASSIVE_API_KEY environment variable, or None
+    when it is unset or empty.
+
+    Key FILES are deliberately no longer read (HELM key-reader change, ledger
+    item 20 / CCD-025 sec-2, Dec 2026). The key now lives in a vault and a
+    per-run launcher exports it into the environment for that run alone, so a
+    key sitting in a plain file beside the script is precisely the artifact the
+    vault exists to remove. This function therefore calls neither open() nor
+    os.path.isfile(), and it no longer writes the key back into os.environ --
+    it only reads. The old cache-into-the-environment step is gone with it: it
+    existed to avoid re-reading the file, and there is no file to re-read.
+
+    Returns None rather than raising, on purpose. The soft-skip callers in this
+    module (OHLCV, catalyst, short-interest) and tools/web/app.py's
+    massiveKeyPresent probe treat "no key" as "skip this lookup", which is a
+    different thing from "this run cannot proceed". A caller that genuinely
+    cannot continue without a key uses require_massive_api_key() below.
+    """
+    return os.environ.get("MASSIVE_API_KEY") or None
+
+
+def require_massive_api_key() -> str:
+    """
+    The Massive API key, or RuntimeError if it is not in this process's
+    environment. For callers that can do nothing useful without one -- the
+    real-data pulls in helm/ingest/massive.py.
+
+    The message names the variable and says how to supply it, and NEVER
+    contains a key value: an exception message is a thing that ends up in
+    tracebacks, logs and pasted terminal output, which is the one place a
+    vaulted key must not reappear.
     """
     key = os.environ.get("MASSIVE_API_KEY")
-    if key:
-        return key
-    here = os.path.dirname(os.path.abspath(__file__))
-    for candidate_dir in (here, os.path.dirname(here)):
-        path = os.path.join(candidate_dir, "massive_api_key.txt")
-        if os.path.isfile(path):
-            with open(path, "r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line.startswith("MASSIVE_API_KEY="):
-                        value = line.split("=", 1)[1].strip()
-                        if value:
-                            os.environ["MASSIVE_API_KEY"] = value
-                            return value
-    return None
+    if not key:
+        raise RuntimeError(
+            "MASSIVE_API_KEY is not set in this process's environment -- start this run "
+            "through the per-run launcher, which reads the key from the vault and exports "
+            "it for that run only. Key files are no longer read (ledger item 20)."
+        )
+    return key
 
 
 def _period_to_days(period: str) -> int:
@@ -97,8 +116,8 @@ def _massive_aggs(ticker: str, days_back: int, multiplier: int, timespan: str) -
     """
     api_key = _resolve_massive_api_key()
     if not api_key:
-        print(f"  [Massive OHLCV lookup skipped for {ticker}: MASSIVE_API_KEY not found "
-              f"(env var or massive_api_key.txt)]")
+        print(f"  [Massive OHLCV lookup skipped for {ticker}: MASSIVE_API_KEY not set "
+              f"in the environment]")
         return pd.DataFrame()
 
     try:

@@ -21,20 +21,24 @@ Docker.
 ## The Massive API key requirement
 
 The web UI resolves the key **exactly the same way the CLI does** — `_resolve_massive_api_key()` in
-`tools/rolling_watchlist.py`, checked server-side only:
+`tools/rolling_watchlist.py`, checked server-side only: the `MASSIVE_API_KEY` **environment
+variable**, and nothing else.
 
-1. the `MASSIVE_API_KEY` environment variable, or
-2. a `massive_api_key.txt` file next to the script (`tools/massive_api_key.txt`) or one directory up
-   (the repo root) — **gitignored**, never committed. See `massive_api_key.txt.template` at the repo
-   root for the exact placement instructions (read it before pasting a key anywhere).
+🔒 **Changed 2026-12-15 (ledger item 20 / CCD-025 §2): key FILES are no longer read.** The key lives in
+a vault, and a per-run launcher exports `MASSIVE_API_KEY` into the environment for that run alone. A
+`massive_api_key.txt` next to the script or at the repo root now has **no effect** — do not create one,
+and do not paste a key into a file to make the UI work. Start the server through the launcher instead.
+(`massive_api_key.txt.template` still describes the old file mechanism; its instructions no longer
+apply — see the residual noted in the item-20 report.)
 
 **The key never leaves the server.** `GET /api/health` reports only `massiveKeyPresent: true|false` —
 never the value. `POST /api/scan` does not accept a key from the client; every Massive call happens
 inside `tools/rolling_watchlist.py`, which is only ever imported by `tools/web/scan_service.py`, never
 duplicated or re-implemented in the web layer (ADR-0002 §2.3/§3, "Security (leg K/T)").
 
-If `massiveKeyPresent` is `false` on `/api/health`, follow the template's instructions above before
-scanning — the endpoints will otherwise fail exactly as the CLI does today when the key is missing.
+If `massiveKeyPresent` is `false` on `/api/health`, the server was not started through the per-run
+launcher — restart it that way before scanning. The endpoints will otherwise fail exactly as the CLI
+does today when the key is missing. Creating a key file will **not** fix it any more.
 
 ## Boot smoke check
 

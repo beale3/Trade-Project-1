@@ -2334,3 +2334,67 @@ un-indexing it.
   judgment DevOps/CCL make, not one the gate can compute about itself. Armed surface still {K, 3}.
   Real-data NN-9 mandate still open. Headline not re-run (`b4fec2a` touches only `scripts/gate/` + docs).
 - Committed locally, **not pushed**, per CCL.
+
+### 2026-12-15 — DevOps (Trade - DevOps): ledger item 20 — HELM stops reading plain key files
+
+Dispatched by CCL (Lead 4) [Via messenger], from CCD-025 §2, released by CCD-027 [A]. Base `b4fec2a`.
+The key is now vaulted and a per-run launcher exports `MASSIVE_API_KEY` for that run only.
+
+- **`tools/rolling_watchlist.py::_resolve_massive_api_key()`** is now `os.environ.get("MASSIVE_API_KEY")
+  or None` and nothing else. The `massive_api_key.txt` loop is deleted: no `open()`, no `os.path.isfile`,
+  and no writing the key back into `os.environ`. That last one went with the file read rather than being
+  kept — it existed only to avoid re-reading the file, and there is no file to re-read. Returning None
+  (not raising) is preserved deliberately, because the soft-skip callers in the same module (OHLCV ~98,
+  catalyst ~285, short-interest ~355) and `tools/web/app.py:35`'s `massiveKeyPresent` probe depend on it.
+- **New strict reader `require_massive_api_key()`** next to it: returns the value, or raises
+  `RuntimeError` naming `MASSIVE_API_KEY` and saying to start the run through the launcher. The message
+  never contains a value — an exception string is exactly what ends up in tracebacks, logs and pasted
+  terminal output, which is the one place a vaulted key must not reappear.
+- **`helm/ingest/massive.py`**: both hard paths (`fetch_sampled_intraday`, `fetch_universe_daily`) now
+  call the strict reader, and their local `if not api_key: raise` guards are gone with it — the strict
+  reader raises, so keeping the guard would have duplicated the message in two places and invited them to
+  drift. Docstring line 7 and both messages no longer mention the txt file.
+- **Help text** in `rolling_watchlist.py` (module docstring ~22, skip message ~101) now says environment
+  variable only. Also corrected the resolver's return annotation from `-> str` to `-> str | None`, which
+  was already wrong before this change (it has always been able to return None).
+- **Also fixed, not in the dispatch's list:** `tools/web/README.md` documented the txt-file mechanism as
+  a supported option and told the reader to "follow the template's instructions" when the key is missing.
+  After this change that advice is not merely stale, it instructs a user to paste a real key into a plain
+  file *for no benefit* — the code will never read it. Leaving a security doc contradicting its own code
+  was not defensible, so it now states env-var-only and says a key file has no effect.
+- **Proof — `tests/test_massive_key_resolution.py`, 9 tests, no network and no provider call.** Present
+  case (both readers return the planted `DUMMY-NOT-A-KEY`); absent case (soft returns None, strict raises
+  naming the variable); message carries no value; empty string counts as absent; and the load-bearing one
+  — with `builtins.open`, `io.open`, `os.path.isfile` and `os.path.exists` all rigged to raise if called,
+  both the present and absent cases still behave. That last test is the point: it proves the read path is
+  *deleted*, not merely dormant because this clone happens to have no key file. A ninth test binds
+  `helm/ingest/massive.py` to the strict reader by source inspection.
+- **Every test clears the inherited variable** inside a `patch.dict` copy. Confirmed this is load-bearing,
+  not decorative: this shell really does have the launcher's `MASSIVE_API_KEY` exported (checked for
+  presence only, never value), so a test that passed merely because the real key was present would have
+  been precisely the vacuous green LL-48 exists to catch.
+- **Tests are ARMED (LL-48), three negative controls, each reverted and sha256-verified:** NC-1 restored
+  the key-file read path → `NeverReadsAFile` failed with "key resolution touched the filesystem", exit 1.
+  NC-2 made the strict reader interpolate the value into its message → the no-value assertion failed,
+  exit 1 — and the leaked text showed `DUMMY-NOT-A-KEY`, never the real key, so the isolation holds even
+  against a leaking implementation. NC-3 reverted `helm/ingest` to the soft reader → the ingest-binding
+  test failed, exit 1.
+- **Toolchain note:** pytest is NOT installed in the validated environment (§A), so `monkeypatch` was not
+  available. Written with stdlib `unittest` + `unittest.mock.patch.dict`, which gives the same isolation
+  and needs no new dependency. Installing pytest is a toolchain change for the Lead to approve, not a
+  side effect of a key-reader fix. The file is named `test_*.py` so pytest discovers it unchanged once
+  the unit-test gate leg is wired, and it self-runs today under `python -I`.
+- **Gate:** `python -I scripts/gate/run.py` exit 0, normally and under `-I`; both self-tests exit 0 both
+  ways. The unit-tests SKIP reason is unchanged — `first_tracked_matching` still names
+  `docs/guardrail-v2.1/analysis/sub2_backfill_test.py`, which sorts before `tests/`.
+- **RESIDUAL (flagged, not changed, per the dispatch):** `massive_api_key.txt.template` and its
+  `.gitignore` line were left alone as instructed, and the template's comments now **actively mislead** —
+  its numbered steps tell a user to copy it to `massive_api_key.txt` and paste a real key there, and its
+  closing note still says the scanner reads "from massive_api_key.txt if the env var isn't set". Both are
+  now false. A user following it would put a real key in a plain file and still get a keyless run. My
+  recommendation: replace the steps with a pointer to the launcher, or delete the template outright.
+  SecOps's call, not mine — surfaced to the Lead.
+- **Not touched:** nothing under `helm/validation/`. `docs/guardrail-v2.1/code/massive_ingestion.py`
+  already read the env var only and raised on absence, so it needed no change and independently satisfies
+  the new rule.
+- Committed locally, **not pushed**, per CCL.

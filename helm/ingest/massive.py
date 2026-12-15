@@ -4,8 +4,10 @@ place under helm/ a provider SDK/host may appear (leg T boundary) --
 tools/rolling_watchlist.py's own api.massive.com calls are the pre-existing
 shared-library exception the ADR grandfathers, not a second sanctioned site.
 
-Reuses tools.rolling_watchlist._resolve_massive_api_key (key resolution,
-not a provider-host call) rather than re-deriving key handling; the actual
+Reuses tools.rolling_watchlist.require_massive_api_key (key resolution, not a
+provider-host call) rather than re-deriving key handling -- the STRICT reader,
+because every path in this file pulls real data and cannot proceed keyless; the
+soft-skip _resolve_massive_api_key is for the scanner's optional lookups. The
 HTTP call to api.massive.com lives here, parameterized by an explicit
 [start_date, end_date] historical window -- the scanner's own _massive_aggs
 only supports "N days back from today," which doesn't fit a point-in-time
@@ -27,7 +29,7 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.rolling_watchlist import _resolve_massive_api_key
+from tools.rolling_watchlist import require_massive_api_key
 
 MASSIVE_AGGS_URL = "https://api.massive.com/v2/aggs/ticker/{ticker}/range/1/day/{start}/{end}"
 MASSIVE_INTRADAY_URL = "https://api.massive.com/v2/aggs/ticker/{ticker}/range/5/minute/{start}/{end}"
@@ -104,9 +106,10 @@ def fetch_sampled_intraday(sample: pd.DataFrame) -> dict:
     {"data": {(ticker,date_str): DataFrame}, "calls": [...]}, same
     checkable-calls-list convention as fetch_universe_daily.
     """
-    api_key = _resolve_massive_api_key()
-    if not api_key:
-        raise RuntimeError("MASSIVE_API_KEY not resolved (env var or massive_api_key.txt) -- cannot pull real data")
+    # Strict: this path pulls real data, so a missing key is a hard stop, not a
+    # skip. require_massive_api_key raises with a message that names the variable
+    # and never carries a value (ledger item 20).
+    api_key = require_massive_api_key()
 
     data = {}
     calls = []
@@ -128,9 +131,10 @@ def fetch_universe_daily(tickers: list[str], start_date: date, end_date: date) -
     provider calls this run made (protocol 16), independent of the
     spend_ledger file helm.storage writes from it.
     """
-    api_key = _resolve_massive_api_key()
-    if not api_key:
-        raise RuntimeError("MASSIVE_API_KEY not resolved (env var or massive_api_key.txt) -- cannot pull real data")
+    # Strict: this path pulls real data, so a missing key is a hard stop, not a
+    # skip. require_massive_api_key raises with a message that names the variable
+    # and never carries a value (ledger item 20).
+    api_key = require_massive_api_key()
 
     data = {}
     calls = []
