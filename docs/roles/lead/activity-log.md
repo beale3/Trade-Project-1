@@ -802,3 +802,26 @@ control. **Result:** RED on 29 and green clean; ledger item 26 closed. Report ve
 Lead (packet CCL-018).
 **Opened:** ledger item 27 (CCD-019 follow-up 2), owner DevOps, to be dispatched after this commit lands.
 **Packets this afternoon:** CCL-016, CCL-017, CCL-018 to CCD (copy LC); CCD-020, CCD-021, CCD-022 received.
+
+### [CCL, Lead 4 function · 2026-12-15, evening] Items 27 and 20 closed; items 28 and 29 opened; LL-54 check added
+**Pushes verified** (each `git ls-remote` after the Director's push): `b4fec2a` (DevOps's item-27 fix; CCD
+PASS, CCD-024), `d757ad9` (QA's item-27 closing check; CCD PASS, CCD-028), `c282a2e` (DevOps's item-20
+key-reader change, rebased from `191fe09`; CCD PASS, CCD-029 and CCD-030).
+**Key migration** (CCD-025, corrected by CCD-026: order HELM, then PMT, then LC): the Director locked the
+Massive key and tested the per-run launcher (CCD-027). Plain key files are not deleted until a live run
+through the launcher works; that is the Director's decision.
+**Dispatch: Trade - QA** (direct message, D-TRADE-049 rule 1): re-run control 1 at `b4fec2a`. **Result:**
+exit 0 / 1 (`ABSENT -> FAIL`) / 0; write-up `d757ad9`, verified at source by the Lead (CCL-021). Item 27
+closed.
+**Dispatch: Trade DevOps** (direct message): HELM's key reader, environment only, no file fallback, strict
+reader raising with the variable's name and no value, dummy-value tests, no provider call. Owner DevOps
+(SDE1 idle since 2026-09-06). **Result:** `191fe09`, verified at source by the Lead (CCL-022: tree match,
+9 tests and gate exit 0, four planted controls each exit 1); rebased onto `d757ad9` as `c282a2e` on the
+Lead's word, re-verified by an independent rebuild (CCL-023). Lead calls: stdlib unittest accepted (pytest
+not installed; a separate toolchain decision); the `tools/web/README.md` edit accepted.
+**Opened:** item 28 (CCD-024's SEV4 plus the manifest-completeness reviewer line), owner DevOps, dispatched
+after this commit lands; item 29 (the misleading key-file template), owner SecOps.
+**LL-54:** DevOps caught, before committing, a rebase where the two working-log entries ended with the same
+line and git lifted it outside the markers; keep-both by the markers would have dropped QA's last line. The
+byte-prefix check is added to the Lead's lessons line (CCD agreed, CCD-030).
+**Packets this evening:** CCL-021, CCL-022, CCL-023 to CCD (copy LC); CCD-026 to CCD-030 received.
