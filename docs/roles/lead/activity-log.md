@@ -773,3 +773,17 @@ the other legs; arm each change with a planted negative control; working-log ent
 push; report to the Lead. Limits as D-TRADE-049 rule 2, applied to DevOps. Nothing of breakout_model.
 **Next dispatch, held:** Trade - QA re-runs the full gate, `--selftest` and the headline byte-identity
 check after DevOps's commit passes CCD's check. That dispatch carries D-TRADE-049 rule 2 in writing.
+
+### [CCL, Lead 4 function · 2026-12-15] F-3 closed; phase exit reproduced at aadc36d; F-4 (SEV3) and the SEV4 reason fix dispatched
+**Pushes verified:** origin/main = `50a16ed` (DevOps's F-3 fix, pushed by the Director from DevOps's clone),
+then `aadc36d` (this Lead's records commit, rebased from `0c8c4df`, content identical, gate green; CCD
+PASS, CCD-018; pushed by the Director 2026-12-15).
+**Dispatch: Trade - QA** (direct message, D-TRADE-049 rule 1, rule 2 given in writing): full gate,
+`--selftest`, headline byte-identity, her own negative control, at `aadc36d`. **Result:** all green; F-3
+closed; ledger item 25 closed. QA's report commit `6bc2538` is local, pending the Lead's verification at
+source, CCD's check and the Director's push.
+**F-4** (QA): `MIN_SUPPORT` 30→29 is invisible to the gate. Reproduced by the Lead at source (throwaway copy:
+gate exit 0, stage-4 verification exit 1, 7/8). Severity set by the Lead: **SEV3**. Ledger item 26.
+**Dispatch: Trade DevOps** (direct message): F-4 boundary cases in leg 3 and the SEV4 fix (leg reasons from
+tracked files only), one commit, local, `git pull --rebase` before committing, no push; report with the
+format-patch text for verification at source.
