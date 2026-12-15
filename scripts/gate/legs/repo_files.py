@@ -15,6 +15,9 @@ same commit computes the same reasons, and an untracked file can no longer chang
 says. Results are sorted, forward-slashed and cached per process, so the output is also stable
 against filesystem walk order, not just against clone contents.
 
+This module also holds SHIPPED_TARGETS, the harness's DECLARED list of paths whose leg has already
+shipped (ledger item 27). That one is a statement, not a measurement -- see the comment on it.
+
 Deliberately NO filesystem fallback: if `git ls-files` cannot run, these helpers raise. The gate
 runner turns a raising checker into that leg's visible FAIL (never a PASS, never a silent skip), so
 a broken git is loud. Falling back to os.walk here would quietly reintroduce the very bug above.
@@ -28,6 +31,35 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.p
 
 # pytest's default discovery convention (test_*.py / *_test.py), applied to the basename.
 PYTEST_DISCOVERY_RE = re.compile(r"^(test_.*\.py|.*_test\.py)$")
+
+# --- Shipped-target manifest (ledger item 27 / CCD-019 follow-up 2, Dec 2026) ---------------------
+# A fixed, reviewed list of the paths whose leg has already shipped: leg id -> required paths. If any
+# declared path is not tracked, that leg FAILS. It never falls back to SKIP.
+#
+# Why this is a DECLARATION and not something computed. Item 27's bug was circular: leg 3 decided
+# whether to arm by asking whether the engine was there, so removing the engine also removed the check
+# on the engine, and the gate still reported PASS at exit 0 -- on leg K alone, with leg_b.py merely
+# un-indexed and still sitting on disk, fully working. Any rule the harness derives about itself from
+# its own current contents has that same shape and can be disarmed the same way. "Has this target
+# shipped?" is a fact about decisions already taken, not about which bytes happen to be present now,
+# so the harness states it outright and the statement is reviewed in the diff that adds it.
+#
+# Deliberately NOT derived from git history (CCL's constraint, and the right one): history is
+# rewritable and clone-dependent -- `--depth=1`, a rebase or a filter would each change the answer,
+# which is precisely the per-clone variance the SEV4 fix above just removed. A constant carried in the
+# commit reads the same in every clone.
+#
+# Entering a leg here is deliberate and one-way: once its target is declared shipped, the only way back
+# to a green gate is to restore the target, never to let the leg quietly stand down. Legs whose target
+# has NOT shipped (T, G, lint/type-check, unit tests) are absent from this map on purpose and keep
+# their computed, tracked-only SKIP reasons.
+SHIPPED_TARGETS = {
+    # leg 3 -- CV reproducibility. The engine shipped at Stage 4 and leg 3 armed on 2026-08-31.
+    "3": (
+        "helm/validation/engine/leg_b.py",
+        "helm/validation/engine/bar.py",
+    ),
+}
 
 
 @functools.lru_cache(maxsize=1)
@@ -77,3 +109,12 @@ def first_tracked_matching(basename_re):
         if basename_re.match(p.rsplit("/", 1)[-1]):
             return p
     return None
+
+
+def missing_shipped_targets(leg_id):
+    """Declared shipped paths for this leg that are NOT tracked; empty tuple when every one is present.
+
+    Raises (via tracked_files) when git cannot answer. The runner turns that into the leg's visible
+    FAIL, which is the correct verdict for a leg whose shipped target cannot be confirmed either way.
+    """
+    return tuple(p for p in SHIPPED_TARGETS.get(leg_id, ()) if not tracked(p))

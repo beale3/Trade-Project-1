@@ -19,8 +19,12 @@ What this leg binds: the engine's OUTPUT on QA's fixtures, the 4-state verdict e
 shape (either side can trip it -- D-TRADE-044) and the floor's exact VALUE (29 is below it, 30 is on
 it, and on it clears -- added for F-4, which showed the value itself was unbound).
 
+Leg 3 has no SKIP state (ledger item 27, Dec 2026). It used to decide its own arming by asking whether
+the engine was present, so un-indexing `leg_b.py` disarmed the one check on the engine and the gate
+still passed. Its targets are now declared shipped in legs/repo_files.py and a missing one is RED.
+
 Usage:
-    python scripts/gate/legs/cv_reproducibility.py            # exit 0 (PASS) / 1 (FAIL) / 2 (SKIP, engine absent)
+    python scripts/gate/legs/cv_reproducibility.py            # exit 0 (PASS) / 1 (FAIL -- incl. engine absent)
     python scripts/gate/legs/cv_reproducibility.py --selftest  # negative control: reproduces exactly what
                                                                  # QA did by hand (S3) -- temporarily reintroduce
                                                                  # the pre-fix Finding-1 bug in leg_b.py (working
@@ -33,8 +37,12 @@ import subprocess
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+LEG_ID = "3"
+# The self-test's patch target. The authoritative list of leg 3's required shipped paths lives in
+# repo_files.SHIPPED_TARGETS["3"] (ledger item 27) -- this constant names only the file the self-test
+# edits in the working tree. If the two ever disagree both fail closed: an undeclared path makes the
+# gate's shipped-target check silent, and the self-test aborts on a target it cannot find.
 LEG_B_RELPATH = "helm/validation/engine/leg_b.py"
-BAR_RELPATH = "helm/validation/engine/bar.py"
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -51,21 +59,6 @@ except ImportError:  # run directly: python scripts/gate/legs/cv_reproducibility
     # confusion a VERIFIER-tier leg exists to prevent. run.py was never affected (it sets its own path).
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import repo_files
-
-
-def engine_present():
-    """True iff the shipped validation-engine files this leg depends on are TRACKED in the repo.
-
-    Tracked, not on-disk (CCL's SEV4, Dec 2026): whether leg 3 arms is part of the gate's verdict, so
-    it must be the same in every clone at the same commit, not a function of one seat's working tree.
-
-    The failure modes stay honest either way. Tracked but missing locally -> this leg arms and then
-    raises on import, which the runner reports as leg 3 FAIL with its traceback; an armed leg whose
-    surface is absent is not proven green, so RED is the correct answer, not SKIP. Present locally but
-    untracked -> SKIP, because an untracked engine is not what this commit ships and must not be able
-    to turn the gate green for anyone else.
-    """
-    return repo_files.tracked_any(LEG_B_RELPATH) and repo_files.tracked_any(BAR_RELPATH)
 
 
 def _import_fresh(module_name):
@@ -177,9 +170,15 @@ def run_checks():
 
 
 def main_check():
-    if not engine_present():
-        print("leg 3 (CV reproducibility): SKIP -- helm/validation/engine/ not present.")
-        return 2
+    # Ledger item 27: leg 3's targets are DECLARED shipped, so "the engine is not in the repo" is this
+    # leg's RED, not its SKIP. Read from repo_files.missing_shipped_targets -- the same helper the
+    # runner consults -- so running leg 3 standalone and running it under run.py can never return
+    # different verdicts about the same tree. There is no longer any exit-2/SKIP path out of this leg.
+    missing = repo_files.missing_shipped_targets(LEG_ID)
+    if missing:
+        print(f"leg 3 (CV reproducibility): RED -- declared shipped target(s) not tracked: {', '.join(missing)}.")
+        print("  A leg whose target has shipped must arm or FAIL, never SKIP (ledger item 27).")
+        return 1
     ok, lines = run_checks()
     for line in lines:
         print(f"  {line}")

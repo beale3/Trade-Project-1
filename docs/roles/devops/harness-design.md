@@ -73,13 +73,54 @@ unproven) still governs.
   recorded: an engine that is present locally but *untracked* now SKIPs rather than arming (an untracked
   engine is not what the commit ships and must not turn the gate green for anyone else), and one that is
   tracked but missing locally arms and then FAILs on import (an armed leg whose surface is absent is not
-  proven green).
+  proven green). 🔒 **First half SUPERSEDED 2026-12-15 by item 27 below:** a present-but-untracked engine
+  is now `ABSENT -> FAIL`, not SKIP — that SKIP was the disarming path CCD found. The reasoning behind it
+  still holds (an untracked engine is not what the commit ships); what changed is the verdict it earns.
+  The second half stands unchanged.
 - **The LL-48 "no ARMED legs ran" warning is suppressed when the gate is already failing** (added
   2026-12-15, CCD's note). That warning exists to catch *vacuous green*; printed directly above
   `GATE: FAIL (an armed leg reported RED)` it reads as self-contradictory. The case that produced it is a
   checker that crashed before handing back its run function. The FAIL line and its traceback are the
   honest signal there. Both halves are armed: with every armed checker crashing the warning is absent
   (exit 1), and with every armed leg disarmed to SKIP and nothing failing it still prints (exit 0).
+- **A leg whose target has already SHIPPED must arm or FAIL — never SKIP** (added 2026-12-15, ledger
+  item 27 / CCD-019 follow-up 2; the defect pre-dates `246f6cf`). Found by CCD: with
+  `helm/validation/engine/leg_b.py` removed from the index, leg 3 reported SKIP and the gate passed on
+  leg K alone, exit 0 — with the engine still on disk and fully working. The bug was **circular**: leg 3
+  decided whether to arm by asking whether the engine was present, so removing the engine also removed
+  the only check on the engine, and the gate stayed green. **Mechanism: a declared manifest**,
+  `repo_files.SHIPPED_TARGETS` — a fixed, reviewed `leg id -> required paths` map, enforced in the
+  runner's loop for *every* leg before its checker runs; a declared path that is not tracked prints
+  `ABSENT -> FAIL` and the gate exits 1. Three deliberate choices. (1) **Declared, not computed:** any
+  rule the harness derives about itself from its own present contents has the same circular shape and
+  can be disarmed the same way — "has this target shipped?" is a fact about decisions already taken,
+  not about which bytes exist now, so the harness states it and the statement is reviewed in the diff.
+  (2) **Not derived from git history** (CCL's constraint): history is rewritable and clone-dependent —
+  `--depth=1`, a rebase or a filter each change the answer, reintroducing exactly the per-clone variance
+  the tracked-files fix above removed. (3) **In the loop, not in each leg's checker**, so no leg can
+  forget the rule and no future leg has to remember it — a leg deciding its own arming is the bug. The
+  check sits *inside* the per-leg `try`, because it queries `git ls-files` and is allowed to raise;
+  outside it, that raise would kill the runner mid-table — the F-3 regression. Consequence: **leg 3 no
+  longer has a SKIP state**, and `engine_present()` is gone along with the SKIP it existed to produce.
+  Legs whose target has **not** shipped (T, G, lint/type-check, unit tests) are deliberately absent from
+  the manifest and keep their computed, tracked-only SKIP reasons.
+- **A crashing checker prints `CRASH -> FAIL`, not `ARMED -> FAIL`** (added 2026-12-15, ledger item 27
+  rider (a), the Lead's note on `90a1a15`). The checker is what decides whether a leg arms, so when the
+  *checker* raises the run never established that the leg armed at all — legs that can never arm (T, G,
+  lint/type-check, unit tests) were printing a claim the gate could not back. The verdict was always
+  correct and still fails closed; only the label was wrong. **Not** changed on the other crash path: when
+  the *run function* raises, the checker already returned ARMED, so that leg demonstrably did arm and
+  `ARMED -> FAIL` is the accurate reading there. Status tokens are padded to a common width
+  (`ARMED  `, `CRASH  `, `ABSENT `) so leg lines stay column-aligned for line-for-line transcript diffs.
+- **Every leg's `--selftest` must pass under `python -I` as well as normally** (added 2026-12-15, ledger
+  item 27 rider (b); DevOps's own offer after CCD-019 follow-up 1). Isolated mode is not a curiosity
+  here: this repo's own operating guidance calls for `-I` when running Python over untrusted input, and
+  under `-I` Python does **not** put the script's own directory on `sys.path`. Leg 3's fallback import
+  therefore raised `ModuleNotFoundError` and `--selftest` exited 1 *before testing anything* — which at
+  the exit-code level is indistinguishable from a negative control that failed to bite, the one
+  confusion a VERIFIER-tier leg exists to prevent. A self-test that cannot start is not a passing
+  self-test. Both invocations are therefore part of the done-bar, and both are run on every harness
+  change.
 - **Output:** a table + machine-readable block; human reads the table, CI (if/when adopted) reads the exit code.
 
 ### B.2 The done-bar (LL-48, unchanged principle)
@@ -92,7 +133,7 @@ exit non-zero. Fixture is planted, shown to bite, then reverted — never left i
 |---|---|---|---|
 | lint/type-check (`ruff`+`mypy`) | DevOps/B3 | Phase-1 scaffold | style + type errors FAIL |
 | unit tests (`pytest`) | DevOps/B3 | Phase-1 scaffold | indicator/scoring-math unit tests (mirrors the screener's own existing synthetic-data tests) |
-| **leg 3 · CV reproducibility** | QA VERIFIER (I wire, QA runs) | Stage 4 (D-TRADE build-chain), **ARMED 2026-08-31** | 🔒 **Design superseded by what actually shipped (`scripts/gate/legs/cv_reproducibility.py`) — see F-1 below, not a re-derivation script.** Imports the real `helm/validation/engine/{leg_b,bar}.py` and re-runs QA's own already-independently-reproduced fixtures (`docs/roles/qa/stage3-reproducibility-report.md` §4) against it as a mechanical regression trip-wire — NOT a second independent audit (that's AIQ's job, NN-3 forbids DevOps from re-deriving/judging). Self-test reproduces QA's exact manual finding: reintroduce the pre-Finding-1-fix bug in `leg_b.py` (working tree only) → RED → `git checkout --` → GREEN. **Updated 2026-12-14 (QA's F-3, SEV2):** D-TRADE-044 made `n_comparison` a REQUIRED argument of `clearance_verdict` on 2026-09-06; leg 3's four stale 3-arg calls raised `TypeError`, which also took the whole runner down (legs G/lint/unit-tests/C never ran). All five calls now pass `n_comparison` explicitly, and the verdict-shape cases grew from 4 to 5: the two UNMEASURED cases now isolate **one floor side each** — `n_support` below / `n_comparison` above (D-029's firing-side floor) and `n_support` above / `n_comparison` below with CLEARED-shaped results otherwise (**D-044's symmetric half**, which nothing previously armed, since every other case has both sides above the floor). **Updated 2026-12-15 (QA's F-4, SEV3):** those five cases used only 5 and 40, so they bound the floor's *shape* but not its *value* — any threshold in 6..39 satisfied all of them, and CCL reproduced `MIN_SUPPORT` 30 → 29 in `bar.py` leaving leg 3 GREEN at exit 0 (DevOps reproduced it in both directions: 29 and 31 both slipped through). Three labelled boundary cases now pin the ratified number itself — `(n_support=29, n_comparison=40)` → UNMEASURED, `(40, 29)` → UNMEASURED, `(30, 30)` → CLEARED (the floor is `>=`, so *on* it clears) — CLEARED-shaped in every other respect, so the only thing each case can report is the floor's position. Armed both ways in the working tree: 30 → 29 trips the two MINUS-ONE cases, 30 → 31 trips the ON-THE-FLOOR case, each exit 1. |
+| **leg 3 · CV reproducibility** | QA VERIFIER (I wire, QA runs) | Stage 4 (D-TRADE build-chain), **ARMED 2026-08-31** | 🔒 **Design superseded by what actually shipped (`scripts/gate/legs/cv_reproducibility.py`) — see F-1 below, not a re-derivation script.** Imports the real `helm/validation/engine/{leg_b,bar}.py` and re-runs QA's own already-independently-reproduced fixtures (`docs/roles/qa/stage3-reproducibility-report.md` §4) against it as a mechanical regression trip-wire — NOT a second independent audit (that's AIQ's job, NN-3 forbids DevOps from re-deriving/judging). Self-test reproduces QA's exact manual finding: reintroduce the pre-Finding-1-fix bug in `leg_b.py` (working tree only) → RED → `git checkout --` → GREEN. **Updated 2026-12-14 (QA's F-3, SEV2):** D-TRADE-044 made `n_comparison` a REQUIRED argument of `clearance_verdict` on 2026-09-06; leg 3's four stale 3-arg calls raised `TypeError`, which also took the whole runner down (legs G/lint/unit-tests/C never ran). All five calls now pass `n_comparison` explicitly, and the verdict-shape cases grew from 4 to 5: the two UNMEASURED cases now isolate **one floor side each** — `n_support` below / `n_comparison` above (D-029's firing-side floor) and `n_support` above / `n_comparison` below with CLEARED-shaped results otherwise (**D-044's symmetric half**, which nothing previously armed, since every other case has both sides above the floor). **Updated 2026-12-15 (QA's F-4, SEV3):** those five cases used only 5 and 40, so they bound the floor's *shape* but not its *value* — any threshold in 6..39 satisfied all of them, and CCL reproduced `MIN_SUPPORT` 30 → 29 in `bar.py` leaving leg 3 GREEN at exit 0 (DevOps reproduced it in both directions: 29 and 31 both slipped through). Three labelled boundary cases now pin the ratified number itself — `(n_support=29, n_comparison=40)` → UNMEASURED, `(40, 29)` → UNMEASURED, `(30, 30)` → CLEARED (the floor is `>=`, so *on* it clears) — CLEARED-shaped in every other respect, so the only thing each case can report is the floor's position. Armed both ways in the working tree: 30 → 29 trips the two MINUS-ONE cases, 30 → 31 trips the ON-THE-FLOOR case, each exit 1. **Updated 2026-12-15 (ledger item 27):** leg 3 **no longer has a SKIP state** — its two engine files are declared shipped in `repo_files.SHIPPED_TARGETS`, checked in the runner's loop, and a missing one is `ABSENT -> FAIL` at exit 1. Previously leg 3 answered "should I arm?" by asking whether the engine was there, so un-indexing `leg_b.py` disarmed the only check on the engine and left the gate green on leg K alone. `main_check()` consults the same helper, so standalone and under-the-runner invocations cannot return different verdicts about one tree. Armed by un-indexing each engine file in turn (`git rm --cached`, restored with `git reset`), each exit 1. |
 | **leg K · secret-scan** | SecOps ORACLE (DevOps wires) | Phase-1 scaffold, day one | SecOps's fully-authored 7-pattern denylist (`docs/security/key-denylist.md`) — see §C, I do not re-derive it |
 | **leg T · provider-taint (static)** | SecOps ORACLE (DevOps wires) | Phase-1 scaffold | SecOps's sanctioned-module rule (`docs/security/tos-taint-review.md`) adapted to the Python module layout — see §D |
 | **leg G · spend guard** | FinOps PARTIAL (DevOps wires) | Phase-1 data-ingestion | a call that would breach the daily cap is BLOCKED, not silently allowed — see §E (⚠️ FinOps's spec needs a light re-author first) |

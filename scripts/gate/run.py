@@ -17,6 +17,13 @@ the gate transcript per-clone -- the unit-tests SKIP reason named a git-excluded
 clone and a different, backslash-separated path in DevOps's. Same commit now means the same gate
 output in every clone, so two seats can compare transcripts line for line.
 
+Item-27 fix (CCD-019 follow-up 2, Dec 2026): a leg whose target has already SHIPPED must arm or FAIL,
+never SKIP. Leg 3 used to decide its own arming from the presence of the engine it exists to check, so
+un-indexing `helm/validation/engine/leg_b.py` turned leg 3 into a SKIP and the gate reported PASS on
+leg K alone -- with the engine still on disk and working. The shipped targets are now DECLARED in
+legs/repo_files.py (SHIPPED_TARGETS) and checked in the loop below for every leg, before its checker
+runs. Legs whose target has not shipped keep their computed, tracked-only SKIP reasons.
+
 Usage:
     python scripts/gate/run.py
 """
@@ -70,9 +77,12 @@ def check_unit_tests():
 
 
 def check_leg_3():
-    if cv_reproducibility.engine_present():
-        return "ARMED", cv_reproducibility.main_check
-    return "SKIP", "helm/validation/engine/{leg_b,bar}.py not present -- nothing to reproduce against"
+    # Leg 3 has no SKIP state any more (ledger item 27). Its targets are declared shipped in
+    # repo_files.SHIPPED_TARGETS, so if the engine is not tracked the shipped-target check in main()
+    # has already failed this leg before the checker is reached. It used to answer that question
+    # itself, via engine_present(), which is what let an un-indexed engine turn the check on the
+    # engine off. Always ARMED.
+    return "ARMED", cv_reproducibility.main_check
 
 
 def check_leg_c():
@@ -106,11 +116,33 @@ def main():
         # tests and C never ran at all, and the gate reported nothing about them either way. An
         # armed leg that cannot run is RED (it is not proven green), and the rest of the gate still
         # owes its report.
+        #
+        # Status tokens are padded to a common width ("ARMED  ", "CRASH  ", "ABSENT ") so the leg
+        # lines stay column-aligned and two clones' transcripts can be diffed line for line (SEV4).
         try:
+            # Shipped-target check FIRST (ledger item 27): a leg whose target has already shipped
+            # must arm or FAIL and may never fall back to SKIP. It lives here in the loop rather than
+            # inside each leg's checker so that no leg can forget it and no future leg has to
+            # remember it -- the bug it fixes was precisely a leg deciding its own arming from the
+            # presence of the thing it exists to check. Inside the try on purpose: it queries
+            # `git ls-files` and is allowed to raise, and an unhandled raise out here would kill the
+            # runner mid-table, which is the exact F-3 regression this loop was rewritten to prevent.
+            missing = repo_files.missing_shipped_targets(leg_id)
+            if missing:
+                failed = True
+                print(f"  leg {leg_id:4s} [{tier:28s}] ABSENT -> FAIL  ({desc})")
+                print(f"    declared shipped target(s) not tracked: {', '.join(missing)}")
+                print("    a leg whose target has shipped must arm or FAIL, never SKIP (ledger item 27).")
+                continue
             status, payload = checker()
         except Exception as e:
             failed = True
-            print(f"  leg {leg_id:4s} [{tier:28s}] ARMED  -> FAIL  ({desc})")
+            # CRASH, not ARMED (ledger item 27, rider (a)): the checker is the thing that decides
+            # whether this leg arms, so when IT raises we never found out. Legs that can never arm
+            # (T, G, lint/type-check, unit tests) used to print "ARMED -> FAIL" on this path, which
+            # asserted something the run had not established. The verdict was always right -- it
+            # fails closed -- but the label claimed evidence the gate did not have.
+            print(f"  leg {leg_id:4s} [{tier:28s}] CRASH  -> FAIL  ({desc})")
             print(f"    CRASH in leg checker: {type(e).__name__}: {e}")
             traceback.print_exc()
             continue
@@ -121,6 +153,11 @@ def main():
                 rc = payload()  # payload is the run function when ARMED
             except Exception as e:
                 failed = True
+                # Still ARMED here, and deliberately so (rider (a) covers the checker path only):
+                # the checker already returned ARMED, so this leg demonstrably did arm and then its
+                # run function failed. "ARMED -> FAIL" is the accurate reading; the "CRASH:" detail
+                # line below is what distinguishes a crash from a failed assertion. Do not
+                # "harmonise" this with the CRASH label above -- that would discard a true fact.
                 print(f"  leg {leg_id:4s} [{tier:28s}] ARMED  -> FAIL  ({desc})")
                 print(f"    CRASH: {type(e).__name__}: {e}")
                 traceback.print_exc()

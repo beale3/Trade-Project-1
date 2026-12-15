@@ -2246,3 +2246,69 @@ edit `bar.py` in the **working tree only**, reverted and verified clean, which C
   `bar.py` plus leg 3's expectations still passes (generic fixture limit, defended by builder!=judge,
   not by more cases); uniqueness holds for integer floors.
 - Committed locally, **not pushed**, per CCL.
+
+### 2026-12-15 — DevOps (Trade - DevOps): ledger item 27 — a shipped leg can no longer disarm itself
+
+Dispatched by CCL (Lead 4) [Via messenger] after `ed7ac66`. Source: CCD-019 follow-up 2. **The defect
+pre-dates `246f6cf`** — before that commit the same thing followed from deleting the file rather than
+un-indexing it.
+
+- **Reproduced first, as asked, before writing any fix.** `git rm --cached helm/validation/engine/leg_b.py`
+  → `python -I scripts/gate/run.py` exits **0**, leg 3 **SKIP**, `GATE: PASS` on leg K alone. Worth
+  recording precisely what that means: `leg_b.py` was still **on disk and fully working** (10,000 bytes) —
+  only its index entry was gone — so the gate narrowed its armed surface from two legs to one and still
+  reported PASS. Restored with `git reset -q HEAD --`, tree clean, gate back to exit 0.
+- **The bug was circular, which is why it mattered.** Leg 3 decided whether to arm by asking whether the
+  engine was present, so removing the engine also removed the only check on the engine. Any rule the
+  harness derives about itself from its own present contents has that shape and can be disarmed the same
+  way.
+- **Mechanism chosen: a declared manifest** — `repo_files.SHIPPED_TARGETS`, a fixed, reviewed
+  `leg id -> required paths` map, enforced in the runner's loop for *every* leg before its checker runs;
+  a declared path that is not tracked prints `ABSENT -> FAIL` and the gate exits 1. Three deliberate
+  choices, all recorded in `harness-design.md` §B.1: **declared rather than computed** ("has this target
+  shipped?" is a fact about decisions already taken, not about which bytes exist now, so the harness
+  states it and the statement is reviewed in the diff); **not derived from git history** (CCL's
+  constraint, and right — history is rewritable and clone-dependent, so `--depth=1` or a rebase would
+  change the answer and reintroduce the per-clone variance SEV4 just removed); **in the loop rather than
+  in each leg's checker**, so no leg can forget the rule and no future leg has to remember it, a leg
+  deciding its own arming being the bug itself. The check sits *inside* the per-leg `try` on purpose: it
+  queries `git ls-files` and may raise, and outside the `try` that raise would kill the runner mid-table —
+  the exact F-3 regression.
+- **Consequences, stated plainly:** leg 3 **no longer has a SKIP state**, and `engine_present()` is
+  deleted along with the SKIP it existed to produce — leaving the mechanism in place next to its fix
+  would have been an invitation. `main_check()` consults the same helper, so leg 3 standalone and leg 3
+  under the runner can no longer return different verdicts about one tree (pre-fix the standalone said
+  exit 2 / SKIP where the runner now says FAIL). Legs whose target has **not** shipped (T, G,
+  lint/type-check, unit tests) are deliberately absent from the manifest and keep their computed,
+  tracked-only SKIP reasons.
+- **Rider (a) — the label is now honest.** A raising *checker* prints `CRASH -> FAIL`, not `ARMED -> FAIL`:
+  the checker is what decides whether a leg arms, so when it raises the run never established that the
+  leg armed. Deliberately **not** changed on the other crash path — when the *run function* raises the
+  checker already returned ARMED, so that leg demonstrably did arm and `ARMED -> FAIL` is accurate there.
+  Control 4 below shows why the asymmetry earns its keep: in one transcript leg K reads `ARMED -> FAIL`
+  and five others read `CRASH -> FAIL`, and those are different facts.
+- **Rider (b)** — `harness-design.md` §B.1 now states that every leg's `--selftest` must pass under
+  `python -I` as well as normally. A self-test that cannot start is not a passing self-test.
+- **Also fixed, found while reviewing my own diff:** §B.1's SEV4 bullet still recorded "present locally
+  but untracked now SKIPs rather than arming" as an accepted trade-off. Item 27 supersedes that half — it
+  is now `ABSENT -> FAIL` — and a stale reason string in the harness doc is the same class of defect as
+  QA's F-2. Marked superseded rather than deleted; the second half stands.
+- **Controls, working tree only, each reverted and verified clean:** (1) un-index `leg_b.py` → **exit 1**,
+  `leg 3 ABSENT -> FAIL`, path named, and every remaining leg still reported (F-3 property intact);
+  (2) un-index `bar.py` → **exit 1**, and leg 3 standalone on the same tree also **exit 1** RED, proving
+  the two invocations agree; (3) planted `RuntimeError` in `check_leg_t` and `check_lint_typecheck` →
+  **exit 1**, both print `CRASH -> FAIL`, CCD's LL-48 warning correctly still suppressed, `run.py`
+  restored and sha256-verified identical (`731447584b07b038…`); (4) my own addition, not asked for —
+  `GIT_DIR` pointed at a non-existent path → every git-dependent leg `CRASH -> FAIL`, runner survives,
+  **exit 1**, proving the manifest check fails closed rather than killing the run.
+- **Clean verification, all six exit 0:** `run.py`, `cv_reproducibility.py --selftest`,
+  `secret_scan.py --selftest`, each normally and under `python -I`. Leg 3's own negative control still
+  bites (RED on the reintroduced Finding-1 bug, GREEN after `git checkout --`). The green transcript is
+  **byte-identical** to the pre-fix baseline — the fix adds a failure mode without touching the passing
+  output. No `helm/` change in the commit; `helm/` clean after every control.
+- **NOT COVERED:** the manifest is a declaration, so nothing checks that a leg which *should* be declared
+  has been — adding a leg and forgetting to list its shipped target is still possible (it degrades to
+  today's behaviour, not worse). Legs T and G remain SKIP. `leg_b.py`'s path appears both in the manifest
+  and as leg 3's self-test patch target; if the two ever disagree both fail closed, but they are two
+  strings. Armed surface is still {K, 3}.
+- Committed locally, **not pushed**, per CCL.
