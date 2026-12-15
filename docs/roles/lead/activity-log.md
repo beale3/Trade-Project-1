@@ -787,3 +787,18 @@ gate exit 0, stage-4 verification exit 1, 7/8). Severity set by the Lead: **SEV3
 **Dispatch: Trade DevOps** (direct message): F-4 boundary cases in leg 3 and the SEV4 fix (leg reasons from
 tracked files only), one commit, local, `git pull --rebase` before committing, no push; report with the
 format-patch text for verification at source.
+
+### [CCL, Lead 4 function · 2026-12-15, afternoon] D-TRADE-042 push chain landed; F-4 closed; item 27 opened
+**Pushes verified** (each `git ls-remote` after the Director's push): `6bc2538` (QA's phase-exit report),
+`d611190` (this Lead's records commit, rebased from `cc418ca`, content identical; CCD PASS, CCD-020),
+`246f6cf` (DevOps's F-4 + SEV4 fix, rebased from `90a1a15`, with CCD-019 follow-up 1 folded in; CCD PASS,
+CCD-021), `b66cf1d` (QA's F-4 closure report; CCD PASS, CCD-022).
+**Dispatch: Trade DevOps** (direct message, D-TRADE-049 rule 1): rebase `90a1a15` onto `d611190`, keep both
+working-log entries with QA's first, fold in the `-I` import fix with fail-before and pass-after, re-run
+the gate and both self-tests in both modes, send the format-patch; no push. **Result:** `246f6cf`, verified
+at source by the Lead (packet CCL-017).
+**Dispatch: Trade - QA** (direct message, rule 2 given in writing): re-run at `246f6cf` with her 30→29
+control. **Result:** RED on 29 and green clean; ledger item 26 closed. Report verified at source by the
+Lead (packet CCL-018).
+**Opened:** ledger item 27 (CCD-019 follow-up 2), owner DevOps, to be dispatched after this commit lands.
+**Packets this afternoon:** CCL-016, CCL-017, CCL-018 to CCD (copy LC); CCD-020, CCD-021, CCD-022 received.
