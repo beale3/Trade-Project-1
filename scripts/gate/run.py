@@ -82,6 +82,11 @@ def check_leg_3():
     # has already failed this leg before the checker is reached. It used to answer that question
     # itself, via engine_present(), which is what let an un-indexed engine turn the check on the
     # engine off. Always ARMED.
+    #
+    # The manifest is not the only binding (ledger item 28): leg 3's main_check also verifies its own
+    # REQUIRED_TRACKED list before importing anything, so renaming its key here cannot disarm it. If
+    # that leg-side check fires, this leg reports ARMED -> FAIL from main_check's return, not
+    # ABSENT -> FAIL from the runner -- two different faults, deliberately distinguishable.
     return "ARMED", cv_reproducibility.main_check
 
 

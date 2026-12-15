@@ -121,6 +121,23 @@ unproven) still governs.
   confusion a VERIFIER-tier leg exists to prevent. A self-test that cannot start is not a passing
   self-test. Both invocations are therefore part of the done-bar, and both are run on every harness
   change.
+- **A leg binds to its shipped targets TWICE, and entering them in the manifest is a reviewer's check**
+  (added 2026-12-15, ledger item 28 / CCD-024, SEV4 — closing the manifest-completeness residual DevOps
+  and QA both raised on item 27). Item 27 bound leg 3 through `SHIPPED_TARGETS` alone, which made the
+  manifest a single point of failure: CCD showed that renaming leg 3's key in it and un-indexing
+  `leg_b.py` left the gate reporting `leg 3 ARMED -> PASS` at exit 0 — an *affirmative* green produced by
+  importing and running a file not in the commit, which is worse than the SKIP item 27 fixed, because a
+  SKIP is at least exit-visible. A leg therefore now carries its own `REQUIRED_TRACKED` list of the files
+  it imports, checked leg-side **before the import**, so one line of manifest edit can no longer switch
+  the check off. The two halves answer different questions on purpose — the manifest answers "has this
+  leg's target shipped?" (a project-level declaration the runner enforces for every leg), the leg's own
+  list answers "is the code I am about to import the code this commit ships?" (which only that leg knows)
+  — and disarming a leg now takes edits in two files, both of them code-review surfaces.
+  **Reviewer line, which is the part no code can enforce: when a leg arms, its shipped targets are entered
+  in `SHIPPED_TARGETS` in the SAME commit.** Nothing checks that the manifest is *complete* — a newly
+  armed leg whose targets were never entered is silent, and that is a judgment the gate cannot make about
+  itself (asking the repo to confirm its own coverage is the circularity item 27 was about). It belongs to
+  whoever reviews the commit that arms the leg.
 - **Output:** a table + machine-readable block; human reads the table, CI (if/when adopted) reads the exit code.
 
 ### B.2 The done-bar (LL-48, unchanged principle)

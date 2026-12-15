@@ -23,6 +23,10 @@ Leg 3 has no SKIP state (ledger item 27, Dec 2026). It used to decide its own ar
 the engine was present, so un-indexing `leg_b.py` disarmed the one check on the engine and the gate
 still passed. Its targets are now declared shipped in legs/repo_files.py and a missing one is RED.
 
+That declaration is no longer the ONLY binding (ledger item 28 / CCD-024, Dec 2026): leg 3 also checks
+REQUIRED_TRACKED, its own list of the files it imports, so renaming its key in the manifest cannot
+switch the check off. Both are verified before the engine is imported, never after.
+
 Usage:
     python scripts/gate/legs/cv_reproducibility.py            # exit 0 (PASS) / 1 (FAIL -- incl. engine absent)
     python scripts/gate/legs/cv_reproducibility.py --selftest  # negative control: reproduces exactly what
@@ -38,11 +42,29 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LEG_ID = "3"
-# The self-test's patch target. The authoritative list of leg 3's required shipped paths lives in
-# repo_files.SHIPPED_TARGETS["3"] (ledger item 27) -- this constant names only the file the self-test
-# edits in the working tree. If the two ever disagree both fail closed: an undeclared path makes the
-# gate's shipped-target check silent, and the self-test aborts on a target it cannot find.
-LEG_B_RELPATH = "helm/validation/engine/leg_b.py"
+LEG_B_RELPATH = "helm/validation/engine/leg_b.py"   # also the self-test's patch target
+BAR_RELPATH = "helm/validation/engine/bar.py"
+
+# The files THIS leg imports and therefore must verify against the committed tree. Checked leg-side,
+# deliberately NOT read from repo_files.SHIPPED_TARGETS (ledger item 28 / CCD-024, SEV4).
+#
+# Item 27 bound leg 3 to its targets through the manifest alone, which made the manifest a single point
+# of failure: CCD showed that renaming leg 3's key in SHIPPED_TARGETS and un-indexing leg_b.py left the
+# gate reporting `leg 3 ARMED -> PASS` at exit 0 -- an AFFIRMATIVE green produced by importing and
+# executing a file that is not in the commit. That is worse than the SKIP item 27 fixed, because a SKIP
+# is at least exit-visible. One line of manifest edit silenced the only check on the engine.
+#
+# So the binding is doubled on purpose, and the two halves fail for different reasons: the manifest
+# answers "has this leg's target shipped?" (a project-level declaration, enforced in the runner for
+# every leg), and this list answers "is the code I am about to import the code this commit ships?" (a
+# question only this leg can ask, because only this leg knows what it imports). Disarming leg 3 now
+# takes edits in two files instead of one, and both are code review surfaces.
+#
+# bar.py is included, which CCD left to me: leg 3 imports it and calls clearance_verdict on it in every
+# verdict case, so "the file I verify must be the file the commit ships" applies to it exactly as it
+# does to leg_b.py. Leaving it out would close half the hole -- rename the key, un-index bar.py, and
+# the leg would still run its floor cases against an untracked engine file.
+REQUIRED_TRACKED = (LEG_B_RELPATH, BAR_RELPATH)
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
@@ -169,15 +191,33 @@ def run_checks():
     return ok, lines
 
 
+def missing_own_targets():
+    """Files from REQUIRED_TRACKED that are not tracked -- leg 3's own binding to the committed tree.
+
+    Independent of repo_files.SHIPPED_TARGETS by design (ledger item 28): a manifest edit must not be
+    able to switch this off. Raises (via repo_files) if git cannot answer, which the runner turns into
+    this leg's visible FAIL -- the correct verdict when the question cannot be answered.
+    """
+    return tuple(p for p in REQUIRED_TRACKED if not repo_files.tracked(p))
+
+
 def main_check():
-    # Ledger item 27: leg 3's targets are DECLARED shipped, so "the engine is not in the repo" is this
-    # leg's RED, not its SKIP. Read from repo_files.missing_shipped_targets -- the same helper the
-    # runner consults -- so running leg 3 standalone and running it under run.py can never return
-    # different verdicts about the same tree. There is no longer any exit-2/SKIP path out of this leg.
-    missing = repo_files.missing_shipped_targets(LEG_ID)
+    # BOTH bindings, before anything is imported (ledger items 27 and 28). Checked here rather than in
+    # run_checks() because run_checks() imports the engine: the point of item 28 is that the gate must
+    # not execute an untracked engine file at all, so the check has to come first.
+    #
+    # Item 27: leg 3's targets are DECLARED shipped, so "the engine is not in the repo" is this leg's
+    # RED, not its SKIP, and there is no exit-2/SKIP path out of this leg.
+    # Item 28: the leg ALSO checks its own imports, so renaming its manifest key cannot disarm it.
+    # Both read through repo_files -- the same helpers the runner consults -- so leg 3 standalone and
+    # leg 3 under run.py can never return different verdicts about the same tree.
+    #
+    # dict.fromkeys de-duplicates while preserving order: on a healthy tree both checks name the same
+    # two files, and a doubled path in the reason string would read like two separate faults.
+    missing = tuple(dict.fromkeys(repo_files.missing_shipped_targets(LEG_ID) + missing_own_targets()))
     if missing:
-        print(f"leg 3 (CV reproducibility): RED -- declared shipped target(s) not tracked: {', '.join(missing)}.")
-        print("  A leg whose target has shipped must arm or FAIL, never SKIP (ledger item 27).")
+        print(f"leg 3 (CV reproducibility): RED -- required engine file(s) not tracked: {', '.join(missing)}.")
+        print("  A leg whose target has shipped must arm or FAIL, never SKIP (ledger items 27, 28).")
         return 1
     ok, lines = run_checks()
     for line in lines:

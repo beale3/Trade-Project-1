@@ -2398,3 +2398,55 @@ The key is now vaulted and a per-run launcher exports `MASSIVE_API_KEY` for that
   already read the env var only and raised on absence, so it needed no change and independently satisfies
   the new rule.
 - Committed locally, **not pushed**, per CCL.
+
+### 2026-12-15 — DevOps (Trade - DevOps): ledger item 28 — leg 3 no longer hangs off the manifest alone
+
+Dispatched by CCL (Lead 4) [Via messenger]. Source: CCD-024 (SEV4), follow-up to item 27. Base `65c0491`.
+
+- **Reproduced first.** Renamed leg 3's key in `SHIPPED_TARGETS` from `"3"` to `"3x"` and un-indexed
+  `helm/validation/engine/leg_b.py`: gate **exit 0**, `leg 3 ARMED -> PASS`. Worth stating precisely how
+  bad that is — this is not item 27's SKIP. The gate printed `PASS: outlier fixture reproduces QA's
+  numbers`, i.e. it **imported and executed** an untracked engine file and then issued an *affirmative*
+  green on it. A SKIP is at least exit-visible; this was a green the gate had no basis for. One line of
+  manifest edit did it.
+- **Fix (as CCD proposed, extended):** leg 3 carries `REQUIRED_TRACKED`, its own list of the files it
+  imports, checked leg-side in `main_check()` and deliberately NOT read from `SHIPPED_TARGETS`. RED only,
+  no SKIP path, and both bindings are checked **before** `run_checks()` — which is where the import
+  happens, so the gate cannot execute an untracked engine file at all. Confirmed by absence: under
+  control A the `PASS: outlier ...` line is gone.
+- **Why doubled rather than replaced.** The two halves answer different questions and fail for different
+  reasons. The manifest answers "has this leg's target shipped?" — a project-level declaration the runner
+  enforces for every leg, before any checker runs. The leg's own list answers "is the code I am about to
+  import the code this commit ships?" — which only that leg can answer, because only it knows what it
+  imports. They are also distinguishable in the transcript: a manifest fault prints `ABSENT -> FAIL` from
+  the runner, a leg-side fault prints `ARMED -> FAIL` from `main_check`. Disarming leg 3 now requires
+  edits in two files, both code-review surfaces.
+- **`bar.py` included — CCD left this to me and my answer is yes.** Leg 3 imports it and calls
+  `clearance_verdict` on it in all eight verdict cases, so "the file I verify must be the file the commit
+  ships" applies to it identically. Excluding it would have closed exactly half the hole: rename the key,
+  un-index `bar.py`, and the leg would still have run D-029/D-044's floor cases against an untracked
+  engine file. Control D below is that case, and it is RED. Cost of including it: one path in a tuple.
+- **Rider done (text only, no code):** `harness-design.md` §B.1 now carries the reviewer line — when a leg
+  arms, its shipped targets are entered in `SHIPPED_TARGETS` in the **same commit**. This closes the
+  manifest-completeness residual QA and I both raised on item 27, and it closes it the only honest way:
+  as a reviewer's obligation, not as code. Nothing can check that the manifest is complete, because asking
+  the repo to confirm its own coverage is the same circularity item 27 was about.
+- **Controls, working tree only, each reverted, `helm/` clean after every one:**
+  A (CCD's — key renamed + `leg_b.py` un-indexed): **exit 1**, `leg 3 ARMED -> FAIL`,
+    `RED -- required engine file(s) not tracked: helm/validation/engine/leg_b.py`, no engine import,
+    and standalone on the same tree also **exit 1** with the identical message.
+  B (key renamed only, engine tracked): **exit 0**, as specified.
+  C (item 27's control 1 — `leg_b.py` un-indexed, manifest intact): **exit 1**, `ABSENT -> FAIL`,
+    unchanged from item 27.
+  D (mine, not asked — key renamed + `bar.py` un-indexed): **exit 1**, naming `bar.py`. This is the
+    evidence that including `bar.py` was not decoration.
+- **Clean verification, all eight exit 0:** `run.py`, `cv_reproducibility.py --selftest`,
+  `secret_scan.py --selftest`, `tests/test_massive_key_resolution.py`, each normally and under `python -I`.
+  Leg 3's own negative control still bites (RED on the reintroduced Finding-1 bug, GREEN after revert).
+  Clean gate transcript unchanged from `65c0491`.
+- **NOT COVERED:** the completeness gap is now documented rather than closed — a leg that arms without its
+  targets entered in the manifest is still silent, and that is the reviewer line's job, not the gate's. A
+  future leg that forgets its own `REQUIRED_TRACKED` is likewise silent; nothing forces a leg to declare
+  what it imports. `leg_b.py`'s path now appears in three places (manifest, `REQUIRED_TRACKED`, self-test
+  target) — all three fail closed on disagreement, but they are three strings. Armed surface still {K, 3}.
+- No `helm/` change in the commit. Committed locally, **not pushed**, per CCL.
