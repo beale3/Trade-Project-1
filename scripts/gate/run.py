@@ -11,6 +11,12 @@ Stage 1, but the table still read "no validation engine yet"). Every leg below n
 status/reason from the actual repo state at run time -- a stale reason is now a class of bug this file
 cannot have, not a specific string that has to be remembered and updated by hand.
 
+SEV4 fix (CCL, CCD agreed, Dec 2026): those computed reasons are now read from TRACKED files only
+(`git ls-files`, via legs/repo_files.py), never from the working tree. Walking the working tree made
+the gate transcript per-clone -- the unit-tests SKIP reason named a git-excluded scratch file in CCL's
+clone and a different, backslash-separated path in DevOps's. Same commit now means the same gate
+output in every clone, so two seats can compare transcripts line for line.
+
 Usage:
     python scripts/gate/run.py
 """
@@ -25,59 +31,42 @@ sys.path.insert(0, REPO_ROOT)
 
 import legs.secret_scan as secret_scan  # noqa: E402
 import legs.cv_reproducibility as cv_reproducibility  # noqa: E402
-
-
-def _exists(*relparts):
-    return os.path.exists(os.path.join(REPO_ROOT, *relparts))
-
-
-def _isdir(*relparts):
-    return os.path.isdir(os.path.join(REPO_ROOT, *relparts))
-
-
-def _has_pytest_discoverable_tests():
-    """Any file matching pytest's default discovery convention (test_*.py / *_test.py) anywhere under
-    the repo, outside .git. Computed, not assumed -- so this can never silently go stale either way."""
-    for dirpath, dirnames, filenames in os.walk(REPO_ROOT):
-        dirnames[:] = [d for d in dirnames if d not in (".git", "__pycache__", "node_modules")]
-        for f in filenames:
-            if f.startswith("test_") and f.endswith(".py") or f.endswith("_test.py"):
-                return True, os.path.relpath(os.path.join(dirpath, f), REPO_ROOT)
-    return False, None
+import legs.repo_files as repo_files  # noqa: E402
 
 
 # --- Per-leg checkers: each returns ("ARMED", run_fn) or ("SKIP", computed_reason_string). ---
+# Every file-existence question below goes through legs/repo_files.py (tracked files only), so the
+# reason strings are identical in every clone at the same commit -- see the SEV4 note above.
 
 def check_leg_k():
     return "ARMED", secret_scan.main_scan
 
 
 def check_leg_t():
-    if not _isdir("helm", "ingest"):
-        return "SKIP", "no helm/ingest/ yet (leg T's target -- provider-taint static check has nothing to scan)"
-    return "SKIP", "helm/ingest/ exists but leg T is not yet wired -- next DevOps task"
+    if not repo_files.tracked_under("helm/ingest"):
+        return "SKIP", "no tracked helm/ingest/ yet (leg T's target -- provider-taint static check has nothing to scan)"
+    return "SKIP", "helm/ingest/ is tracked but leg T is not yet wired -- next DevOps task"
 
 
 def check_leg_g():
-    if not _isdir("helm", "spend"):
-        return "SKIP", "no helm/spend/ yet (leg G's target -- spend-guard block-on-breach check)"
-    return "SKIP", "helm/spend/ exists but leg G is not yet wired -- next DevOps task"
+    if not repo_files.tracked_under("helm/spend"):
+        return "SKIP", "no tracked helm/spend/ yet (leg G's target -- spend-guard block-on-breach check)"
+    return "SKIP", "helm/spend/ is tracked but leg G is not yet wired -- next DevOps task"
 
 
 def check_lint_typecheck():
-    if not (_exists("pyproject.toml") or _exists("setup.cfg")):
-        return "SKIP", "no pyproject.toml/setup.cfg yet -- nothing to point ruff/mypy at"
-    return "SKIP", "pyproject.toml exists but ruff/mypy are not yet wired -- next DevOps task"
+    if not repo_files.tracked_any("pyproject.toml", "setup.cfg"):
+        return "SKIP", "no tracked pyproject.toml/setup.cfg yet -- nothing to point ruff/mypy at"
+    return "SKIP", "pyproject.toml/setup.cfg is tracked but ruff/mypy are not yet wired -- next DevOps task"
 
 
 def check_unit_tests():
-    found, path = _has_pytest_discoverable_tests()
-    if found:
-        return "SKIP", f"a pytest-discoverable file exists ({path}) but pytest is not yet wired -- next DevOps task"
-    has_audit = _exists("helm", "validation", "audit", "stage2_audit.py")
-    if has_audit:
+    path = repo_files.first_tracked_matching(repo_files.PYTEST_DISCOVERY_RE)
+    if path:
+        return "SKIP", f"a tracked pytest-discoverable file exists ({path}) but pytest is not yet wired -- next DevOps task"
+    if repo_files.tracked("helm/validation/audit/stage2_audit.py"):
         return "SKIP", "no pytest-discoverable suite, but helm/validation/audit/stage2_audit.py is a real 8-test suite (run separately, not on a pytest path -- QA Stage-3 F-2, noted not pressed)"
-    return "SKIP", "no test suite exists yet"
+    return "SKIP", "no tracked test suite exists yet"
 
 
 def check_leg_3():
@@ -145,7 +134,12 @@ def main():
             print(f"  leg {leg_id:4s} [{tier:28s}] SKIP ({reason})  ({desc})")
 
     print("=" * 78)
-    if not ran_something:
+    # LL-48's warning is about VACUOUS GREEN: a gate reporting PASS with nothing armed proves nothing.
+    # It is therefore suppressed when the gate is already failing -- printing "no ARMED legs ran"
+    # directly above "GATE: FAIL (an armed leg reported RED)" reads as self-contradictory, and the
+    # case that produces it is a checker that crashed before it could hand back its run function
+    # (CCD's note, Dec 2026). The FAIL and its CRASH traceback above are the honest signal there.
+    if not ran_something and not failed:
         print("WARNING: no ARMED legs ran -- a gate with nothing armed is not proven (LL-48).")
     if failed:
         print("GATE: FAIL (an armed leg reported RED -- see above)")

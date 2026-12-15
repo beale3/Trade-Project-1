@@ -2156,3 +2156,68 @@ Pushed. All three D-TRADE-035/036/039 "ADR-0001 — named, not yet done" propaga
 - NOT COVERED is in the report: real-data NN-9 mandate still open (fixture data only, no provider
   calls); armed surface is only {K, 3}; MIN_SUPPORT's value unbound by the gate.
 - Committed locally, **not pushed**, per CCL.
+
+### 2026-12-15 · DevOps — F-4 (SEV3) + SEV4: leg 3's floor VALUE bound, gate reasons made clone-invariant
+*(D-TRADE-042 phase-exit follow-up, CCL dispatch; no new GO. `helm/` not modified — the two F-4 controls
+edit `bar.py` in the **working tree only**, reverted and verified clean, which CCL explicitly asked for.)*
+
+- **Reproduced both findings before changing anything,** at `aadc36d`:
+  **F-4** — set `MIN_SUPPORT = 30` → `29` in `bar.py` (working tree): `run.py` **exit 0**, leg 3 still
+  GREEN, `GATE: PASS`. Then **also reproduced the opposite direction**, which the finding did not claim:
+  `30` → `31` likewise left leg 3 GREEN at exit 0. Root cause: the five verdict cases used only `5` and
+  `40`, which straddle the floor with 24 counts of slack on either side — **any** threshold in `6..39`
+  satisfied all five, so they bound the floor's *shape* (D-044's symmetric halves, armed 2026-12-14) but
+  never its *value*. `stage4_d044_verification.py` does catch it (7/8) but is not a gate leg.
+  **SEV4** — confirmed in my own clone: the unit-tests SKIP reason read
+  `docs\guardrail-v2.1\analysis\sub2_backfill_test.py` — a *tracked* file here, but with Windows
+  backslashes, while CCL's clone named a git-excluded `ccl_judge/test0/test_rebuild_synthetic.py`. Same
+  commit, different gate transcript, two ways.
+- **F-4 fix** — three labelled boundary cases in `cv_reproducibility.py`, CLEARED-shaped in every other
+  respect so the only thing each can report is the floor's position: `(n_support=29, n_comparison=40)` →
+  UNMEASURED, `(40, 29)` → UNMEASURED, `(30, 30)` → CLEARED (the floor is `>=`, so *on* it clears).
+  Leg 3's verdict cases: 5 → 8.
+- **SEV4 fix** — new `scripts/gate/legs/repo_files.py` wraps `git ls-files`; **every** file-existence
+  reason in the runner (legs T, G, lint/type-check, unit tests) and `engine_present()` for leg 3 now reads
+  tracked files only, sorted and forward-slashed, so walk order and path separator can't vary either.
+  **Deliberately no filesystem fallback:** if `git ls-files` can't run the helpers raise and the runner
+  reports that leg's visible FAIL — an `os.walk` fallback would quietly reintroduce the bug. Trade-off
+  recorded, not hidden: an engine present-but-untracked now SKIPs (it isn't what the commit ships, so it
+  must not turn the gate green for anyone else); tracked-but-missing-locally arms and then FAILs on
+  import (an armed leg whose surface is absent is not proven green).
+- **CCD's note, fixed in the same commit** — the LL-48 "no ARMED legs ran" warning now prints only when
+  the gate is *not* already failing. It exists to catch vacuous green; beside `GATE: FAIL` it read as
+  self-contradictory. The FAIL line and its traceback are the honest signal for a crashed checker.
+- **Armed — five controls, each planted in the working tree only and reverted:**
+  **NC-A** `MIN_SUPPORT` 30 → 29 → **exit 1**, `FAIL: clearance_verdict expected UNMEASURED, got CLEARED`
+  on *both* MINUS-ONE cases. **NC-B** 30 → 31 → **exit 1**, `FAIL: clearance_verdict expected CLEARED,
+  got UNMEASURED [CLEARED exactly ON the floor…]`. Both reverted with `git checkout --`, `helm/` verified
+  clean after each. **NC-C** (SEV4) planted three *untracked* files — `test_planted_control.py`,
+  `helm/spend/test_planted_spend.py`, `pyproject.toml` — and diffed every SKIP line before vs after:
+  **no difference**. To show the control actually bites rather than being inert, I replayed the removed
+  pre-fix `os.walk`/`os.path` logic against the same plants: it changed **all three** reasons
+  (`helm/spend/ exists…`, `pyproject.toml exists…`, `test_planted_control.py`). **NC-D** made both armed
+  checkers raise → exit 1, two `CRASH in leg checker` lines, **no** LL-48 warning. **NC-E** guards the
+  other half of that change — both armed legs disarmed to SKIP with nothing failing → the warning **still
+  prints**, exit 0, so the suppression hasn't disabled LL-48's actual guard.
+- `run.py` was restored from a scratchpad backup after NC-D/NC-E and **re-verified by sha256**
+  (`845520ce4b7e1957`) rather than trusted — `git checkout --` was again avoided while the fix was
+  uncommitted, since it would have discarded it.
+- **Clean tree after:** full `run.py` **exit 0**, all 7 legs reporting (2 ARMED+PASS, 5 exit-visible
+  SKIP), leg 3 showing 10 PASS lines; `cv_reproducibility.py --selftest` **exit 0**;
+  `secret_scan.py --selftest` **exit 0** (no regression); `git status --porcelain helm/` clean.
+- **NOT COVERED (LL-35):** the three boundary cases bind `MIN_SUPPORT`'s value *as leg 3 reads it*, not
+  that `30` is the ratified number — a change to both `bar.py` and this leg together would still pass.
+  Binding the number to its decision record (D-TRADE-029/-021) is a doc-conformance check, not a
+  reproducibility one, and would be a different leg. Also unchanged: legs T and G remain SKIP, so the
+  SEV4 fix makes their *reasons* clone-invariant without arming them.
+- **Folded in on rebase onto `d611190` (CCD-019 follow-up 1, SEV4 — my own defect, found by CCD):**
+  run directly under `python -I`, this leg could not import `repo_files` at all — isolated mode keeps the
+  script's own folder off `sys.path`, so the fallback import raised `ModuleNotFoundError` and `--selftest`
+  **exited 1 before testing anything**, which at the exit-code level is indistinguishable from a negative
+  control that failed to bite. That is exactly the confusion a VERIFIER-tier leg exists to prevent, and
+  `-I` is not an exotic mode here — this repo's own operating guidance calls for it when running Python
+  over untrusted input. Fixed by inserting the leg's own directory before the fallback import; `run.py`
+  was never affected (it sets its own path). Shown failing (exit 1) and passing (exit 0) on the rebased
+  tree, direct and `--selftest`, under `-I`.
+- Committed locally, **not pushed** per CCL's instruction. `harness-design.md` §B.1 + leg-3 row updated.
+  Reported to CCL by message.

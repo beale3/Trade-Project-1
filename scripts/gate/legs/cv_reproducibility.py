@@ -15,6 +15,10 @@ The fixture values below are QA's OWN already-independently-reproduced numbers (
 here; re-deriving them would just be a second audit, which is AIQ's job and already done twice
 (AIQ's original + QA's reproduction).
 
+What this leg binds: the engine's OUTPUT on QA's fixtures, the 4-state verdict enum, the floor's
+shape (either side can trip it -- D-TRADE-044) and the floor's exact VALUE (29 is below it, 30 is on
+it, and on it clears -- added for F-4, which showed the value itself was unbound).
+
 Usage:
     python scripts/gate/legs/cv_reproducibility.py            # exit 0 (PASS) / 1 (FAIL) / 2 (SKIP, engine absent)
     python scripts/gate/legs/cv_reproducibility.py --selftest  # negative control: reproduces exactly what
@@ -29,20 +33,39 @@ import subprocess
 import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-ENGINE_DIR = os.path.join(REPO_ROOT, "helm", "validation", "engine")
 LEG_B_RELPATH = "helm/validation/engine/leg_b.py"
+BAR_RELPATH = "helm/validation/engine/bar.py"
 
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+try:  # imported as legs.cv_reproducibility by scripts/gate/run.py
+    from . import repo_files
+except ImportError:  # run directly: python scripts/gate/legs/cv_reproducibility.py
+    # This leg's own folder must go on sys.path explicitly. Python puts the script's directory there
+    # automatically, but NOT under isolated mode (`python -I`), and this repo's own operating guidance
+    # calls for `-I` when running Python over untrusted input -- so the isolated case is a real one,
+    # not a curiosity (CCD's follow-up 1, SEV4, Dec 2026). Without it the fallback raised
+    # ModuleNotFoundError and `--selftest` exited 1 BEFORE testing anything: at the exit-code level
+    # that is indistinguishable from a negative control that failed to bite, which is precisely the
+    # confusion a VERIFIER-tier leg exists to prevent. run.py was never affected (it sets its own path).
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import repo_files
+
 
 def engine_present():
-    """True iff the shipped validation-engine files this leg depends on actually exist."""
-    return (
-        os.path.isdir(ENGINE_DIR)
-        and os.path.isfile(os.path.join(ENGINE_DIR, "leg_b.py"))
-        and os.path.isfile(os.path.join(ENGINE_DIR, "bar.py"))
-    )
+    """True iff the shipped validation-engine files this leg depends on are TRACKED in the repo.
+
+    Tracked, not on-disk (CCL's SEV4, Dec 2026): whether leg 3 arms is part of the gate's verdict, so
+    it must be the same in every clone at the same commit, not a function of one seat's working tree.
+
+    The failure modes stay honest either way. Tracked but missing locally -> this leg arms and then
+    raises on import, which the runner reports as leg 3 FAIL with its traceback; an armed leg whose
+    surface is absent is not proven green, so RED is the correct answer, not SKIP. Present locally but
+    untracked -> SKIP, because an untracked engine is not what this commit ships and must not be able
+    to turn the gate green for anyone else.
+    """
+    return repo_files.tracked_any(LEG_B_RELPATH) and repo_files.tracked_any(BAR_RELPATH)
 
 
 def _import_fresh(module_name):
@@ -126,6 +149,22 @@ def run_checks():
         ("CLEARED (passes both, both sides above floor)",
          bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0},
                                    n_support=40, n_comparison=40), "CLEARED"),
+        # --- Boundary cases: bind the floor's VALUE, not just its shape (CCL/QA's F-4, SEV3, Dec
+        # 2026). The five cases above use 5 and 40, which sit far either side of MIN_SUPPORT, so any
+        # threshold in 6..39 satisfies all of them -- QA showed MIN_SUPPORT = 30 could be edited to 29
+        # in bar.py and leg 3 stayed GREEN, gate exit 0. DevOps reproduced that in both directions (29
+        # and 31 both slipped through). These three pin the exact ratified number: 29 is below the
+        # floor, 30 is on it, and "on it" clears. CLEARED-shaped in every other respect, so the only
+        # thing each one can be reporting is the floor's position.
+        ("UNMEASURED at n_support = MIN_SUPPORT - 1 (D-029 floor's exact value)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0},
+                                   n_support=29, n_comparison=40), "UNMEASURED"),
+        ("UNMEASURED at n_comparison = MIN_SUPPORT - 1 (D-044 floor's exact value)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0},
+                                   n_support=40, n_comparison=29), "UNMEASURED"),
+        ("CLEARED exactly ON the floor, both sides (>= MIN_SUPPORT, not >)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0},
+                                   n_support=30, n_comparison=30), "CLEARED"),
     ]
     for label, actual, expected in cases:
         if actual == expected:
