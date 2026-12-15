@@ -51,6 +51,13 @@ unproven) still governs.
 - **Leg registry:** `scripts/gate/legs/*.py`, each exposing `{id, name, arms_at, status, run(), negative_control}`.
 - **Status vocabulary unchanged:** `ARMED` / exit-visible `SKIP` (never a vacuous green); runner exits
   non-zero **iff** any ARMED leg fails.
+- **A leg that RAISES is that leg's FAIL, and the rest of the gate still runs** (added 2026-12-14, QA's
+  F-3). Both the leg's checker and its run function are wrapped; the exception type and message are
+  printed on the leg's FAIL line, a traceback follows for diagnosis, the final result is FAIL (exit 1),
+  and the loop continues to the remaining legs. Rationale, found the hard way: leg 3's stale call
+  signature raised `TypeError` and the *unhandled* exception killed the runner mid-table — four legs
+  never ran and the gate said nothing about them either way. An armed leg that cannot execute is not
+  green, and a crash in one leg is not a reason to stop reporting on the others.
 - **Output:** a table + machine-readable block; human reads the table, CI (if/when adopted) reads the exit code.
 
 ### B.2 The done-bar (LL-48, unchanged principle)
@@ -63,7 +70,7 @@ exit non-zero. Fixture is planted, shown to bite, then reverted — never left i
 |---|---|---|---|
 | lint/type-check (`ruff`+`mypy`) | DevOps/B3 | Phase-1 scaffold | style + type errors FAIL |
 | unit tests (`pytest`) | DevOps/B3 | Phase-1 scaffold | indicator/scoring-math unit tests (mirrors the screener's own existing synthetic-data tests) |
-| **leg 3 · CV reproducibility** | QA VERIFIER (I wire, QA runs) | Stage 4 (D-TRADE build-chain), **ARMED 2026-08-31** | 🔒 **Design superseded by what actually shipped (`scripts/gate/legs/cv_reproducibility.py`) — see F-1 below, not a re-derivation script.** Imports the real `helm/validation/engine/{leg_b,bar}.py` and re-runs QA's own already-independently-reproduced fixtures (`docs/roles/qa/stage3-reproducibility-report.md` §4) against it as a mechanical regression trip-wire — NOT a second independent audit (that's AIQ's job, NN-3 forbids DevOps from re-deriving/judging). Self-test reproduces QA's exact manual finding: reintroduce the pre-Finding-1-fix bug in `leg_b.py` (working tree only) → RED → `git checkout --` → GREEN. |
+| **leg 3 · CV reproducibility** | QA VERIFIER (I wire, QA runs) | Stage 4 (D-TRADE build-chain), **ARMED 2026-08-31** | 🔒 **Design superseded by what actually shipped (`scripts/gate/legs/cv_reproducibility.py`) — see F-1 below, not a re-derivation script.** Imports the real `helm/validation/engine/{leg_b,bar}.py` and re-runs QA's own already-independently-reproduced fixtures (`docs/roles/qa/stage3-reproducibility-report.md` §4) against it as a mechanical regression trip-wire — NOT a second independent audit (that's AIQ's job, NN-3 forbids DevOps from re-deriving/judging). Self-test reproduces QA's exact manual finding: reintroduce the pre-Finding-1-fix bug in `leg_b.py` (working tree only) → RED → `git checkout --` → GREEN. **Updated 2026-12-14 (QA's F-3, SEV2):** D-TRADE-044 made `n_comparison` a REQUIRED argument of `clearance_verdict` on 2026-09-06; leg 3's four stale 3-arg calls raised `TypeError`, which also took the whole runner down (legs G/lint/unit-tests/C never ran). All five calls now pass `n_comparison` explicitly, and the verdict-shape cases grew from 4 to 5: the two UNMEASURED cases now isolate **one floor side each** — `n_support` below / `n_comparison` above (D-029's firing-side floor) and `n_support` above / `n_comparison` below with CLEARED-shaped results otherwise (**D-044's symmetric half**, which nothing previously armed, since every other case has both sides above the floor). |
 | **leg K · secret-scan** | SecOps ORACLE (DevOps wires) | Phase-1 scaffold, day one | SecOps's fully-authored 7-pattern denylist (`docs/security/key-denylist.md`) — see §C, I do not re-derive it |
 | **leg T · provider-taint (static)** | SecOps ORACLE (DevOps wires) | Phase-1 scaffold | SecOps's sanctioned-module rule (`docs/security/tos-taint-review.md`) adapted to the Python module layout — see §D |
 | **leg G · spend guard** | FinOps PARTIAL (DevOps wires) | Phase-1 data-ingestion | a call that would breach the daily cap is BLOCKED, not silently allowed — see §E (⚠️ FinOps's spec needs a light re-author first) |

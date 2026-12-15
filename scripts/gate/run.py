@@ -17,6 +17,7 @@ Usage:
 
 import os
 import sys
+import traceback
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -109,10 +110,32 @@ def main():
     ran_something = False
 
     for leg_id, tier, desc, checker in LEG_TABLE:
-        status, payload = checker()
+        # A leg that raises -- in its own checker or its run function -- is that leg's FAIL, never a
+        # PASS and never the end of the run. Found live (QA's F-3, Dec 2026): D-TRADE-044 made
+        # `n_comparison` a required argument of clearance_verdict, leg 3's stale 3-arg calls raised
+        # TypeError, and the unhandled exception took down the whole runner -- legs G, lint, unit
+        # tests and C never ran at all, and the gate reported nothing about them either way. An
+        # armed leg that cannot run is RED (it is not proven green), and the rest of the gate still
+        # owes its report.
+        try:
+            status, payload = checker()
+        except Exception as e:
+            failed = True
+            print(f"  leg {leg_id:4s} [{tier:28s}] ARMED  -> FAIL  ({desc})")
+            print(f"    CRASH in leg checker: {type(e).__name__}: {e}")
+            traceback.print_exc()
+            continue
+
         if status == "ARMED":
             ran_something = True
-            rc = payload()  # payload is the run function when ARMED
+            try:
+                rc = payload()  # payload is the run function when ARMED
+            except Exception as e:
+                failed = True
+                print(f"  leg {leg_id:4s} [{tier:28s}] ARMED  -> FAIL  ({desc})")
+                print(f"    CRASH: {type(e).__name__}: {e}")
+                traceback.print_exc()
+                continue
             result = "PASS" if rc == 0 else "FAIL"
             if rc != 0:
                 failed = True

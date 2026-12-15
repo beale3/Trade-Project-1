@@ -2093,3 +2093,43 @@ Pushed. All three D-TRADE-035/036/039 "ADR-0001 — named, not yet done" propaga
   original D-TRADE-042 fired/not-fired counts (5 components fail the floor = 15 tests; the other 4
   components' 12 tests were already DROPPED in my original run, unaffected) — exact match, independently.
 - Full detail: `docs/eval/d-trade-044-verification.md`. Reporting to the Lead now.
+
+### [DevOps · 2026-12-14] F-3 (SEV2) fixed — leg 3 unbroken, D-044's symmetric floor armed, crashes no longer silence the gate
+- Dispatched by CCL (Lead 4) inside the D-TRADE-042 phase-exit step (CCD-014 §4, no new GO). Pulled to
+  `643c208` in my own clone and **reproduced F-3 before changing anything**: `run.py` exit 1, unhandled
+  `TypeError: clearance_verdict() missing 1 required positional argument: 'n_comparison'` at
+  `cv_reproducibility.py:104`. Confirmed the engine is correct by reading `helm/validation/engine/bar.py`
+  (D-TRADE-044, 2026-09-06: symmetric floor, both parameters deliberately REQUIRED). **Did not touch
+  `helm/` at all** — the defect was entirely in my own leg.
+- **Second half of the bug, visible in the repro and not in the finding's title:** the unhandled exception
+  killed the whole runner mid-table. Legs G, lint/type-check, unit tests and C **never ran** — the gate
+  reported nothing about them in either direction. A crash was silently costing four legs' coverage.
+- **Fix 1 (steps 1–2):** all `clearance_verdict` calls now pass `n_comparison` explicitly, and the
+  verdict-shape cases went 4 → 5. The two UNMEASURED cases now **isolate one floor side each**:
+  `n_support=5, n_comparison=40` (D-029's firing-side floor, the original case's intent preserved) and
+  the new `n_support=40, n_comparison=5` with CLEARED-shaped results otherwise (**D-044's symmetric
+  half**). The new case was genuinely unarmed before: every other case carries both sides above the
+  floor, so deleting D-044's `or n_comparison < MIN_SUPPORT` clause would have left all of them
+  unchanged. Each case now also carries a label, so a FAIL names which one broke.
+- **Fix 2 (step 3):** `run.py` wraps both the leg checker and the armed-leg call — an exception is that
+  leg's FAIL with type+message printed, gate result FAIL (exit 1), and **the loop continues**.
+- **Armed (step 4), each negative control planted in the working tree only and reverted:**
+  **NC-1** — restored one stale 3-arg call → leg 3 `FAIL` + `CRASH: TypeError: clearance_verdict()
+  missing 1 required positional argument: 'n_comparison'`, **and G/lint/unit-tests/C all still listed**,
+  exit 1 (one control, both fixes). **NC-2** — flipped the new D-044 case's expected value to CLEARED →
+  `FAIL: clearance_verdict expected CLEARED, got UNMEASURED [UNMEASURED via n_comparison (D-044
+  symmetric floor)]`, exit 1. Restored from a scratchpad backup both times and **re-verified by sha256**
+  (`7855e7eeb7e838ce`) rather than trusting the copy — `git checkout --` was deliberately avoided while
+  the fix was uncommitted, since it would have discarded it.
+- **Sensitivity shown without editing `helm/`:** called the engine read-only with identical inputs and
+  only `n_comparison` varying — `(40, 5) → UNMEASURED` vs `(40, 40) → CLEARED`. The new case therefore
+  binds exactly D-044's clause and nothing else. I could not execute "revert D-044 in the engine → RED"
+  because editing `helm/` is forbidden here; that step is reasoning from the engine's source plus this
+  read-only probe, and I am labelling it as such rather than claiming an executed control.
+- Clean tree after: full `run.py` **exit 0**, all 7 legs reporting (2 ARMED+PASS, 5 exit-visible SKIP);
+  `cv_reproducibility.py --selftest` **exit 0**; `helm/` verified clean before and after the self-test
+  (its transient `leg_b.py` patch reverts itself — flagged to CCL as the one place this task brushes
+  against "don't touch helm/", resolved as: CCL explicitly asked me to run `--selftest`, and the
+  constraint governs my *fix* and the step-2 control, not a pre-existing self-reverting mechanism).
+- Committed locally, **not pushed** per CCL's instruction (push goes to CCD for the protocol-17 check).
+  `harness-design.md` leg-3 row + §B.1 runner shape updated. Reported to CCL by message.

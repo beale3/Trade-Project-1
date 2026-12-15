@@ -99,19 +99,40 @@ def run_checks():
         ok = False
         lines.append(f"FAIL: no-outlier fixture MISMATCH -- expected clear (100.0%, True), shipped engine returned {r2}")
 
-    # bar.clearance_verdict's ratified 4-state enum shape (QA S4).
+    # bar.clearance_verdict's ratified 4-state enum shape (QA S4), updated for D-TRADE-044's
+    # SYMMETRIC floor (2026-09-06): n_comparison is a REQUIRED argument and the floor trips when
+    # EITHER side carries < MIN_SUPPORT. Every case below passes n_comparison explicitly; the two
+    # UNMEASURED cases deliberately isolate one side each, so a revert of either half of the floor
+    # trips this leg instead of passing silently.
     cases = [
-        (bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 100.0}, n_support=5), "UNMEASURED"),
-        (bar_mod.clearance_verdict({"beats_naive_baseline": False}, {"pct_seeds_beating_naive": 50.0}, n_support=40), "DROPPED"),
-        (bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 80.0}, n_support=40), "DROPPED"),
-        (bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0}, n_support=40), "CLEARED"),
+        # n_support BELOW the floor, n_comparison above it -- isolates the D-029 firing-side floor
+        # (this is the original case, unchanged in intent: it still tests the n_support side).
+        ("UNMEASURED via n_support (D-029 floor)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 100.0},
+                                   n_support=5, n_comparison=40), "UNMEASURED"),
+        # n_comparison BELOW the floor, n_support above it, CLEARED-shaped otherwise -- isolates
+        # D-TRADE-044's symmetric half. Without this case leg 3 could not trip if D-044's
+        # `or n_comparison < MIN_SUPPORT` were reverted: every other case here has both sides
+        # above the floor, so dropping that clause would leave them all unchanged.
+        ("UNMEASURED via n_comparison (D-044 symmetric floor)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 100.0},
+                                   n_support=40, n_comparison=5), "UNMEASURED"),
+        ("DROPPED (fails LOO)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": False}, {"pct_seeds_beating_naive": 50.0},
+                                   n_support=40, n_comparison=40), "DROPPED"),
+        ("DROPPED (fails k-fold seed agreement)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 80.0},
+                                   n_support=40, n_comparison=40), "DROPPED"),
+        ("CLEARED (passes both, both sides above floor)",
+         bar_mod.clearance_verdict({"beats_naive_baseline": True}, {"pct_seeds_beating_naive": 95.0},
+                                   n_support=40, n_comparison=40), "CLEARED"),
     ]
-    for actual, expected in cases:
+    for label, actual, expected in cases:
         if actual == expected:
-            lines.append(f"PASS: clearance_verdict -> {expected}")
+            lines.append(f"PASS: clearance_verdict -> {expected}  [{label}]")
         else:
             ok = False
-            lines.append(f"FAIL: clearance_verdict expected {expected}, got {actual}")
+            lines.append(f"FAIL: clearance_verdict expected {expected}, got {actual}  [{label}]")
 
     return ok, lines
 
