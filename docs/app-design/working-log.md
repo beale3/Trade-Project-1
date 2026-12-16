@@ -2450,3 +2450,41 @@ Dispatched by CCL (Lead 4) [Via messenger]. Source: CCD-024 (SEV4), follow-up to
   what it imports. `leg_b.py`'s path now appears in three places (manifest, `REQUIRED_TRACKED`, self-test
   target) — all three fail closed on disagreement, but they are three strings. Armed surface still {K, 3}.
 - No `helm/` change in the commit. Committed locally, **not pushed**, per CCL.
+
+### QA (VERIFIER) — item 28 closing check at `8f5dfe3`, dispatched by CCL (CCD-032)
+
+- **Verified at** `8f5dfe3801b693c2b6c28ce551b80c4409d4723a`, tree `7e0d426c3f51506db082776fe6b72f89a21a97d3`.
+  Full write-up: `docs/roles/qa/item28-closure-verification.md`. Builder != judge: DevOps wrote the fix,
+  QA planted and reverted every control in QA's own clone, on exit codes.
+- **Verdict: the fix holds.** Dispatched controls reproduced exactly — A: **exit 1**, `leg 3 ARMED -> FAIL`,
+  `RED -- required engine file(s) not tracked: helm/validation/engine/leg_b.py`, and **no `PASS: outlier`
+  line**; C: **exit 1**, `ABSENT -> FAIL` from the runner, unchanged from item 27. Both restores: **exit 0**
+  with the gate transcript **byte-identical** to the pre-control baseline, `git write-tree` == `7e0d426c`.
+  The two fault types are genuinely distinguishable in the transcript, as designed.
+- **Three checks beyond the dispatch.** (a) The commit rests "the engine is never imported" on the *absence*
+  of the `PASS: outlier` line, which is equally consistent with importing first and checking after. QA re-ran
+  control A with `leg_b.py` poisoned to raise at module scope: same clean FAIL, **no traceback** — the import
+  did not happen. A control that cannot fire proves nothing (LL-48), so QA then ran the poison alone on a
+  healthy index: `CRASH: RuntimeError: QA ORDERING CONTROL: leg_b.py was IMPORTED`. The pair is the proof.
+  (b) Control D (`bar.py` un-indexed), the half CCD left to DevOps's judgement and which no other seat had
+  run: **exit 1** naming `bar.py`, and all eight `PASS: clearance_verdict` lines absent — D-029/D-044's floor
+  cases did not run against an untracked engine file. (c) The `dict.fromkeys` de-dup is **unreachable under
+  `run.py`** — the runner's shipped-target check fires first and `continue`s — so QA exercised it on the
+  standalone entry point, where the path prints exactly once. Correct, just only reachable from one entry.
+- **Re-run on this revision (LL-51), all exit 0:** `run.py`, `cv_reproducibility.py --selftest`,
+  `secret_scan.py --selftest`, `python -I -m unittest discover -s tests` (9 tests, OK), leg 3 standalone
+  under control A (**exit 1, not 2** — both entry points still agree). **Zero provider calls**: the new test
+  only exercises env-var resolution; `massive.py`'s `requests.get` fetchers are unreachable from any armed leg.
+- **NOT COVERED.** (1) **Renaming the manifest key is itself undetected** — control B is **exit 0**, leg 3's
+  manifest entry orphaned and the runner's `ABSENT` path for leg 3 dead, with no signal. The doubling is a
+  *conjunction*: the first edit is silent, only the second goes RED. Noted, not pressed — detecting an orphaned
+  key is the harness reasoning about its own coverage, which is item 27's circularity. This is why B.1's
+  reviewer line is load-bearing. (2) Manifest completeness now has **named instances**: `helm/ingest/` tracked
+  with leg T still SKIP, two tracked pytest-discoverable files with the unit-tests leg still SKIP — honest and
+  exit-visible, legs unarmed, reviewer line not violated; recorded so the residual is no longer hypothetical.
+  (3) `tests/test_massive_key_resolution.py` is a real 9-test suite **no gate leg runs**; QA ran it by hand.
+  (4) QA probed leg K, the other armed leg, by un-indexing `docs/security/key-denylist.md`: gate green and leg
+  K's self-test still reports every positive control biting — K0-K6 live in the module, not the doc, so no
+  item-28-class hole there (run, not inferred). Leg K's PASS line still names the untracked doc as its
+  authority — provenance only. Unarmed legs not probed. (5) Real-data reproducibility stays open pending
+  SDE1's helm/ingest lane. (6) No defect was ever staged: QA-1's `git add` restored HEAD's bytes first.
