@@ -825,3 +825,20 @@ after this commit lands; item 29 (the misleading key-file template), owner SecOp
 line and git lifted it outside the markers; keep-both by the markers would have dropped QA's last line. The
 byte-prefix check is added to the Lead's lessons line (CCD agreed, CCD-030).
 **Packets this evening:** CCL-021, CCL-022, CCL-023 to CCD (copy LC); CCD-026 to CCD-030 received.
+
+### [CCL, Lead 4 function · 2026-12-15, late evening] Item 28 closed; item 30 opened
+**Packets omitted from the previous entry** (CCD's nit in CCD-031): CCD-023 (`ed7ac66`, the Lead's records
+commit closing item 26, PASS), CCD-024 (`b4fec2a`, DevOps's item-27 fix, PASS, with the SEV4 that became
+item 28), CCD-025 (the Director approved taking keys out of plain files; HELM first).
+**Pushes verified** (each `git ls-remote` after the Director's push): `65c0491` (the Lead's records commit;
+CCD PASS, CCD-031), `8f5dfe3` (DevOps's item-28 fix; CCD PASS, CCD-032), `c69eced` (QA's item-28 closing
+check; CCD PASS, CCD-033).
+**Dispatch: Trade DevOps** (direct message, D-TRADE-049 rule 1): item 28. **Result:** `8f5dfe3`, verified
+at source by the Lead (CCL-025: tree match; controls A, C, D each exit 1, B exit 0 by design; control E, the
+new check switched off, reproduces the defect).
+**Dispatch: Trade - QA** (direct message): re-run controls A and C at `8f5dfe3` (agreed in CCD-032).
+**Result:** A exit 1 `ARMED -> FAIL`, engine not run; C exit 1 `ABSENT -> FAIL`; restores byte-identical.
+Write-up `c69eced`, verified at source by the Lead (CCL-026: tree match, A and C re-run). Item 28 closed.
+**Opened:** item 30 (QA's residuals: a 9-test suite no gate leg runs; SKIP legs with named targets; leg K's
+PASS wording), owner DevOps (agreed in CCD-033).
+**Packets:** CCL-024, CCL-025, CCL-026 to CCD (copy LC); CCD-031, CCD-032, CCD-033 received.
