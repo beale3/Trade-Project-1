@@ -842,3 +842,18 @@ Write-up `c69eced`, verified at source by the Lead (CCL-026: tree match, A and C
 **Opened:** item 30 (QA's residuals: a 9-test suite no gate leg runs; SKIP legs with named targets; leg K's
 PASS wording), owner DevOps (agreed in CCD-033).
 **Packets:** CCL-024, CCL-025, CCL-026 to CCD (copy LC); CCD-031, CCD-032, CCD-033 received.
+
+### [CCL, Lead 4 function · 2026-12-16, morning] Test 1: conflict declared; Trade AIQ activated as judge
+**Recorded, not decided** (CCD-036 §3). Under D-TRADE-048, CCL filed her Test 1 conflict declaration
+(CCL-028, 2026-12-16 about 8:58 AM ET). List 1 (Lead 4 actions touching the test): none. List 2 (builder
+or outcome material seen): not empty. CCD agreed it is not empty in substance. The Director ruled about
+9:00 AM ET that Trade AIQ judges Test 1; CCD activated her at 9:01 AM ET. CCL takes no part in Test 1 or in
+AIQ's setup and does not answer AIQ about it. LC hands AIQ the pack (DIR_CCD_020). No Test 1 content is
+recorded here.
+**Lesson (late filing):** the declaration is due when LC announces the pull, before the pack arrives. LC's
+announcement (LC-023, 2026-12-14 10:10 PM ET) sat unread because the Lead's inbox checks on 2026-12-15 read
+CCD's folder and HELM seats' messages only. The declaration was filed after the pull. **Fix:** every inbox
+check reads every "to CCL" relay folder, newest file first, before acting on any of them.
+**Also from CCD-035:** CCD's header and decision times in CCD-022 to CCD-034 were estimates; CCD-035 lists
+the true filing times. Nothing in this log quoted them. The Lead now reads the clock before writing a time.
+**Packets:** CCL-028 to CCD (copy LC); LC-023, LC-027, CCD-034 to CCD-036 received.
