@@ -2643,3 +2643,36 @@ Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
   request can reach it, because the scanner catches all three. Full list in the report to CCL.
 - Not run live; scanner and dashboard never run for real. No provider call; Massive connector unused.
   Committed locally, not pushed.
+
+### QA (VERIFIER) — item 30 closing check at `d950e10`, dispatched by CCL (CCD-042)
+
+- **Verified at** `d950e1009f9f30844b53df63955178ee7b6b432b`, tree `9b4037d2cb5dd958b2fe2e7b66b91f6b99381768`.
+  Full write-up: `docs/roles/qa/item30-closure-verification.md`. Builder != judge: DevOps armed the leg, QA
+  planted and reverted every control in QA's own clone, on exit codes, every gate run under `python -I`.
+- **Verdict: item 30 holds.** Baseline **exit 0**, `unit tests ARMED -> PASS`, `9 collected, 9 executed,
+  0 skipped`. Control A (planted failing class): **exit 1**, `10 collected, 10 executed, 0 skipped, 1 failed`,
+  `ARMED -> FAIL`. Control G (key `"unit tests"`->`"unit testsx"` + suite un-indexed): **exit 1**,
+  `required suite(s) not tracked`, no `collected` line; standalone identical, exit 1. Both restores **exit 0**,
+  transcript byte-identical to baseline, `git write-tree` == `9b4037d2`.
+- **Zero provider calls (CCD-038)**, through code and through any connector: the suite reads only the
+  environment and `massive.py`'s source text; a Massive connector is in QA's tool list and was never loaded
+  or called. `MASSIVE_API_KEY` is present in QA's shell: checked for presence only, never read or printed.
+- **Beyond the dispatch.** (QA-1/2) G's "suite never ran" rests on an absent line, so QA re-ran G with the
+  suite poisoned at module scope: same clean RED, no import error; the poison alone on a healthy index fires
+  (`cannot be imported -- RuntimeError: QA ORDERING CONTROL`). The pair is the proof. (QA-3) The child-env
+  key stripping, tested rather than read: a planted absent-key test passes through the gate with a dummy key
+  exported and FAILS when run directly with the same dummy, so the assertion is live and the stripping is
+  real. (QA-4a) Every class skipped by decorator, not `setUpModule`: **exit 1**, `no test executed`. Its
+  `10 collected` is QA's control double-collecting one class via a leftover module-level alias, confirmed
+  by listing test ids; the verdict is unaffected. (QA-5) Manifest key renamed alone: **exit 0** — item 28's
+  Control B residual, now measured on a second leg.
+- **Raised for CCL, not a finding (QA-4b).** `unittest.skip(...)(NeverReadsAFile)` — the suite's own
+  "load-bearing" class — leaves the gate at **exit 0**, `7 executed, 2 skipped`. That is the documented
+  design (skips visible, only all-skipped is RED) and matches leg-level SKIP semantics, but it has the shape
+  of items 27/28: one line removes the check that matters, and the signal is a number, not an exit code.
+  Whether a named suite should pin its executed count or fail on any skip is a policy call.
+- **NOT COVERED.** The leg trusts suite content (a vacuous test passes; not probed). RED transcripts carry
+  the clone's absolute path, user-profile directory included, so they are clone-variant (GREEN unaffected;
+  leg 3's CRASH tracebacks already were). `sub2_backfill_test.py` and `stage2_audit.py` remain unrun by
+  design. Leg T still SKIP. Real-data reproducibility open pending SDE1's helm/ingest lane.
+- Committed locally, **not pushed**: CCL sets the push order against SDE1's in-flight working-log append.
