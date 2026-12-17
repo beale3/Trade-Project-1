@@ -25,7 +25,7 @@ counted as green. DevOps wires every leg; the authoring seat never wires its own
 | **T** provider-taint (SecOps ORACLE) | SKIP | `helm/ingest/` is tracked but the leg is not wired. Waits on SDE1's helm/ingest lane (ledger row 30). |
 | **G** spend guard (FinOps PARTIAL) | SKIP | No tracked `helm/spend/` yet. |
 | **lint/type-check** (DevOps/B3) | SKIP | No tracked `pyproject.toml`/`setup.cfg` to point ruff/mypy at. |
-| **unit tests** (DevOps/B3) | **ARMED** (item 30), no SKIP path | `scripts/gate/legs/unit_tests.py` runs ONE named suite, `tests/test_massive_key_resolution.py`, with stdlib `unittest` in a child under `-I` with `MASSIVE_API_KEY` removed. RED on import failure, any failure/error, or no test executed; one skip stays green. It does not run `docs/guardrail-v2.1/analysis/sub2_backfill_test.py` or anything else. pytest is not installed; whether to install it is a separate toolchain decision, not yet taken. |
+| **unit tests** (DevOps/B3) | **ARMED** (item 30), no SKIP path | `scripts/gate/legs/unit_tests.py` runs ONE named suite, `tests/test_massive_key_resolution.py`, with stdlib `unittest` in a child under `-I` with `MASSIVE_API_KEY` removed. RED on import failure, any failure/error, or no test executed — and, since item 32, unless the suite executes EXACTLY its count in `SUITES` (9) with 0 skipped and 0 expected failures. **Adding or removing a test means editing that count in the same commit**; a skip or an `expectedFailure` is RED whatever the count. It does not run `docs/guardrail-v2.1/analysis/sub2_backfill_test.py` or anything else. pytest is not installed; whether to install it is a separate toolchain decision, not yet taken. |
 | **C** compliance (Legal HUMAN) | SKIP | Unarmed pending Legal's <4.3> ruling — a policy gate, not a repo signal. |
 
 **Clean-tree done-bar, all must exit 0, each normally AND under `python -I`:** `run.py`,
@@ -41,9 +41,14 @@ A self-test that cannot start under `-I` is not a passing self-test (harness-des
   Key renamed only → exit 0. Key renamed + un-index `bar.py` → exit 1 naming `bar.py`.
 - Item 26 — `MIN_SUPPORT = 29` in `bar.py` → leg 3 RED.
 - Item 30 (unit tests) — planted failing test → `ARMED -> FAIL`; suite un-indexed → `ABSENT -> FAIL`;
-  suite with zero tests → RED; failing import → RED; one skipped test → still green; every test skipped
+  suite with zero tests → RED; failing import → RED; one skipped test → still green (**superseded by item 32: now RED**); every test skipped
   (`setUpModule` SkipTest) → RED; manifest key renamed + suite un-indexed → RED with the suite never run;
   planted `"MASSIVE_API_KEY" in os.environ` check → green as built, RED with the strip disabled.
+- Item 32 (exact count) — one class `@unittest.skip`ped (QA-4b's case, `7 executed, 2 skipped`) → RED;
+  one test deleted → RED; one extra test, count not bumped → RED; same extra test WITH the count bumped →
+  green; `@unittest.expectedFailure` on a test that fails → RED. Prove restores with `git write-tree` on
+  a throwaway index fed from the working tree (`GIT_INDEX_FILE=... git read-tree <base>; git add -u`),
+  plus raw sha256 — write-tree alone only hashes the index, and autocrlf hides line-ending drift.
   Never use `assertNotIn(..., os.environ)` in a control: its failure message prints the environment.
 - Restore with `git reset -q HEAD -- <path>`; back gate files up and `sha256sum -c` before editing them.
 

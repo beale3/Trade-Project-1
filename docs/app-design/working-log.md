@@ -2676,3 +2676,50 @@ Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
   leg 3's CRASH tracebacks already were). `sub2_backfill_test.py` and `stage2_audit.py` remain unrun by
   design. Leg T still SKIP. Real-data reproducibility open pending SDE1's helm/ingest lane.
 - Committed locally, **not pushed**: CCL sets the push order against SDE1's in-flight working-log append.
+
+### 2026-12-16 — DevOps (Trade - DevOps): ledger item 32 — each named suite must execute its exact count
+
+Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `d8f0a3a`.
+
+- **The defect (QA-4b, item 30's closing check):** one `@unittest.skip` line on `NeverReadsAFile` left the
+  unit-tests leg green at exit 0, `7 executed, 2 skipped`, and a deleted test stayed green too. Item 30's
+  "a single skip stays green" was honest and documented, but the signal was a number in the transcript,
+  not the exit code.
+- **Fix:** `SUITES` in `scripts/gate/legs/unit_tests.py` is now a map from suite to its EXACT executed
+  count (9 for the key suite). The leg is RED unless executed equals that count with 0 skipped. The RED
+  line names the suite, the expected count and the actual counts. Nothing else changed: the all-skipped
+  RED, the not-tracked RED, the child under `-I`, and `MASSIVE_API_KEY` popped from the child's
+  environment are all still in place (controls 5–7 re-prove them). The docstring and `HANDOVER.md` now say
+  that adding or removing a test means editing the count in the same commit.
+- **Scope call, one rule beyond the dispatch: `expectedFailure` is RED too.** While writing NOT COVERED I
+  found a second one-line disarm of the same kind. unittest reports a test marked
+  `@unittest.expectedFailure` that FAILS as a success: it counts as executed and not as skipped, so it
+  satisfied "9 executed, 0 skipped". Control 8 proved it before the fix: decorator plus a simulated
+  regression gave exit 0, `9 executed, 0 skipped`, with a test failing underneath. With the fix it is RED.
+  An expected failure that unexpectedly passes was already RED.
+- **Controls**, each planted in the working tree and each restore proved byte-identical. A bare
+  `git write-tree` hashes only the index, so each restore is proved with `git write-tree` on a throwaway
+  index fed from the working tree (`GIT_INDEX_FILE`, `read-tree <base>`, `add -u`), plus the real index's
+  write-tree, plus raw sha256 (autocrlf's clean filter would hide line-ending drift). All three matched
+  base `c82e9ea` after every control, and the gate exited 0 after every restore. Gate `-I` exits:
+  [1] `NeverReadsAFile` class skipped: 1 (`7 executed, 2 skipped`).
+  [2] `test_empty_string_counts_as_absent` deleted: 1 (`8 executed`).
+  [3] extra test, count not bumped: 1 (`10 executed`).
+  [4] the same extra test WITH the count bumped to 10: 0. This proves the count is the only edit needed.
+  [5] every test skipped via `setUpModule`: 1.
+  [6] suite un-indexed: 1, `ABSENT -> FAIL`.
+  [7] planted presence check, `MASSIVE_API_KEY` strip on/off: 0/1, with the failure message reading only
+  "True is not false".
+  [8] `expectedFailure` on a failing test: 1.
+- **Docs:** `HANDOVER.md`'s leg row and controls list are updated. Its item-30 line "one skipped test →
+  still green" is marked superseded rather than deleted. `harness-design.md` §B.3's "a single skip stays
+  green" is marked superseded the same way.
+- **NOT COVERED:**
+  - The count pins how many tests run, not what they assert. A test whose body is gutted to `pass`, or
+    one test swapped for a different one, keeps the count and stays green. Catching that needs test
+    names pinned too, or a mutation check on the code each test guards. Neither is built.
+  - A skip raised from inside a test's body (`self.skipTest(...)`) is caught like any skip. A `return` at
+    the top of a test is not: it executes, passes and counts. That is the gutted-body case above.
+  - `sub2_backfill_test.py` and `stage2_audit.py` are still not run (item 30's NOT COVERED). Leg T is
+    still SKIP. Armed surface is still {K, 3, unit tests}.
+- Committed locally, **not pushed**, per CCL.

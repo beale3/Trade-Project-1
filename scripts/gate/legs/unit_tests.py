@@ -14,11 +14,22 @@ yet taken. unittest is in the standard library, so this leg adds no dependency.
 Verdict -- RED (exit 1) on any of:
   * the suite cannot be imported (syntax error, failing import, error at module level);
   * any test fails or errors, or a test marked expectedFailure unexpectedly passes;
-  * no test executed: zero tests collected, or every collected test skipped. A suite that ran nothing
-    proved nothing (LL-48), so that is RED even though each skip alone is not.
+  * no test executed: zero tests collected, or every collected test skipped (LL-48);
+  * the executed count is not EXACTLY the suite's expected count in SUITES, or any test is skipped
+    (ledger item 32, CCD-044 sec. 5);
+  * any test is marked @unittest.expectedFailure and fails. unittest reports that as a success that
+    counts as executed and not as skipped, so without this rule one decorator line plus a broken code
+    path would satisfy the count -- the same one-line disarm as a skip, found while closing item 32;
   * the child process dies, times out, or does not report a result.
-A test that is SKIPPED is not RED: the PASS line prints the skip count, so a skip is visible, never
-silent.
+
+ADDING OR REMOVING A TEST IN A NAMED SUITE MEANS EDITING ITS COUNT IN SUITES BELOW, in the same commit.
+A SKIPPED or EXPECTED-FAILURE test is RED whatever the count says: no count makes either green. That is
+deliberate, not friction. Item 30 shipped with "one skip stays green", and QA's closing
+check (QA-4b) showed what that costs: a one-line @unittest.skip on NeverReadsAFile -- the two tests that
+are the whole point of the item-20 change -- left the gate at exit 0, "7 executed, 2 skipped". A deleted
+test stayed green the same way. The signal was a number in the transcript, not the exit code. Now the
+count is the contract, so dropping a load-bearing test is a visible, reviewed edit to this file instead
+of a silent change to the suite.
 
 How it runs: in a CHILD process, always under `python -I`, whatever mode the gate itself runs in. So
 run.py and standalone, normal and -I, all execute the suite the same way and reach the same verdict.
@@ -41,14 +52,19 @@ import sys
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LEG_ID = "unit tests"
 SUITE_RELPATH = "tests/test_massive_key_resolution.py"
-SUITES = (SUITE_RELPATH,)
+
+# Named suite -> the EXACT number of tests it must execute, with none skipped (ledger item 32). Change a
+# count only in the same commit that changes the suite, and say why in that commit.
+SUITES = {
+    SUITE_RELPATH: 9,   # KeyPresent 2, KeyAbsent 4, NeverReadsAFile 2, StrictReaderIsWhatIngestUses 1
+}
 
 # This leg's own binding to the committed tree, checked before the child is started and independent of
 # repo_files.SHIPPED_TARGETS -- the REQUIRED_TRACKED pattern from leg 3 (ledger item 28). It fits for
 # the same reason: this leg EXECUTES a file, so "is the code I am about to run the code this commit
 # ships?" is its question too. Without it, renaming this leg's manifest key and un-indexing the suite
 # would let the gate run an untracked suite and print PASS -- item 28's defect, one leg over.
-REQUIRED_TRACKED = SUITES
+REQUIRED_TRACKED = tuple(SUITES)
 
 CHILD_TIMEOUT_S = 300
 RESULT_TAG = "GATE-UNIT-RESULT "
@@ -88,7 +104,7 @@ r = unittest.TextTestRunner(stream=sys.stderr, verbosity=2).run(suite)
 print(tag + json.dumps({
     "run": r.testsRun, "skipped": len(r.skipped), "failures": len(r.failures),
     "errors": len(r.errors), "unexpected_successes": len(r.unexpectedSuccesses),
-    "loader_errors": len(loader.errors),
+    "expected_failures": len(r.expectedFailures), "loader_errors": len(loader.errors),
 }), flush=True)
 """
 
@@ -98,8 +114,8 @@ def missing_own_targets():
     return tuple(p for p in REQUIRED_TRACKED if not repo_files.tracked(p))
 
 
-def run_suite(relpath):
-    """Run one suite in an isolated child. Returns (ok, lines)."""
+def run_suite(relpath, expected):
+    """Run one suite in an isolated child; it must execute exactly `expected` tests. Returns (ok, lines)."""
     env = dict(os.environ)
     env.pop("MASSIVE_API_KEY", None)  # removed by name; the value is never read
     env.setdefault("MPLBACKEND", "Agg")
@@ -126,12 +142,17 @@ def run_suite(relpath):
     bad = res["failures"] + res["errors"] + res["unexpected_successes"] + res["loader_errors"]
     summary = (f"{res['run']} collected, {executed} executed, {res['skipped']} skipped, "
                f"{res['failures']} failed, {res['errors']} errors, "
-               f"{res['unexpected_successes']} unexpected successes, {res['loader_errors']} loader errors")
+               f"{res['unexpected_successes']} unexpected successes, {res['expected_failures']} expected failures, "
+               f"{res['loader_errors']} loader errors")
     if bad:
         return False, [f"FAIL: {relpath}: {summary}"] + tail
     if executed == 0:
         return False, [f"FAIL: {relpath}: no test executed ({summary}) -- a suite that ran nothing proved nothing"]
-    return True, [f"PASS: {relpath}: {summary}"]
+    if executed != expected or res["skipped"] != 0 or res["expected_failures"] != 0:
+        return False, [f"FAIL: {relpath}: expected exactly {expected} executed, 0 skipped and 0 expected "
+                       f"failures, got {summary} -- a changed test count needs a reviewed edit to SUITES "
+                       f"(ledger item 32)"]
+    return True, [f"PASS: {relpath}: {summary} (expected {expected})"]
 
 
 def main_check():
@@ -142,8 +163,8 @@ def main_check():
         print("  A leg whose target has shipped must arm or FAIL, never SKIP (ledger items 27, 28, 30).")
         return 1
     ok = True
-    for relpath in SUITES:
-        suite_ok, lines = run_suite(relpath)
+    for relpath, expected in SUITES.items():
+        suite_ok, lines = run_suite(relpath, expected)
         ok = ok and suite_ok
         for line in lines:
             print(f"  {line}")
