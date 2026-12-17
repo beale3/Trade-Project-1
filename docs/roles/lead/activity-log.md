@@ -879,9 +879,19 @@ corrected"), then lifted it ("It is ok to lift the hold"). The Lead passed both 
 `f637867` had been committed before the hold reached it.
 **D-TRADE-050** recorded (CCD-038's provider-call rule; the Director approved it between 1:24 and 1:43 PM ET,
 CCD-039).
-**The 2026-08-31 key.** A revoked Massive key was printed through `massive.py`'s error path on 2026-08-31
-(item 33). Item 21 records the third S5 rotation that same day, verified by the Lead as live and different
-from the prior key by hash. No key value is recorded here.
+**The 2026-08-31 key.** The Massive key was printed through `massive.py`'s error path on 2026-08-31, in
+SDE1's D-TRADE-038 pull output (item 33). Item 20 puts those 401s down to a BOM in the key file, not a
+revoked key, so the printed key was most likely the one live at the time. Item 21 records the third S5
+rotation later that day, verified by the Lead as live and different from the prior key by hash. Whether any
+rotation has happened since that evening is with the Director. No key value is recorded here.
+**The one live call (CCD-041, D-TRADE-050).** The Director ran `helm/ingest/one_call_check.py` once, through
+the vault launcher, between 8:04 and 8:05 PM ET (CCD's clock readings), from QA's clone at `3ea9920` (script
+blob `da1d7f7`). Result line: `ok 200 1`. The script writes no ledger row, so the Lead added the call to
+`helm/storage/data/spend_ledger.csv` by hand (this commit). This is HELM's first provider call through
+`require_massive_api_key()`. Next: the Director deletes HELM's two plain key files (CCD walks him through it).
+**Clones behind origin** (CCD): most HELM clones still carry the old scanner; only QA's and SDE1's are at
+`f637867` or later. Trade - Lead is 101 commits behind and still has the key-file fallback. Which folder the
+Director runs the dashboard from is with CCD.
 **Lesson (branch-named push):** the Lead gave the Director `git push origin main` for SDE1's clone. SDE1
 committed `f637867` about a minute and a half before the push, so it went out before anyone had checked it.
 It was checked afterwards and passed. **Fix:** every push line names the exact commit,

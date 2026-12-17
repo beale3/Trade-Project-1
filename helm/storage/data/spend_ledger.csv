@@ -462,3 +462,4 @@ ts,provider,endpoint,rows_returned,ok,est_cost,cumulative_day
 2026-09-01T02:04:15.223928+00:00,massive,"v2/aggs/ticker/range/5/minute (D-TRADE-041 reconciliation, AIQ audit)/ACFN@2024-11-07",28,True,0.0,261
 2026-09-01T02:04:15.223928+00:00,massive,"v2/aggs/ticker/range/5/minute (D-TRADE-041 reconciliation, AIQ audit)/ACFN@2025-07-23",33,True,0.0,262
 2026-09-01T02:04:15.223928+00:00,massive,"v2/aggs/ticker/range/5/minute (D-TRADE-041 reconciliation, AIQ audit)/AEI@2025-09-03",191,True,0.0,263
+2026-12-17T01:04:00+00:00,massive,"v2/aggs/ticker/range/1/day (CCD-041 one-call check, hand-entered by the Lead; run 8:04-8:05 PM ET 2026-12-16, minute approximate)/AAPL",1,True,0.0,1
