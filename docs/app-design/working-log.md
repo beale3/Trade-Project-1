@@ -2557,3 +2557,37 @@ Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
     rather than widen the diff.
   - Armed surface is {K, 3, unit tests}.
 - Committed locally, **not pushed**, per CCL.
+
+### [SDE1 · 2026-12-16] D-TRADE-049 dispatch (CCD-041): one-call Massive check through HELM's key reader — written, never run live
+- Dispatched by CCL (Lead 4 function) by cross-session message; checked against the repo first: sender is
+  a live Trade Project 1 session, base `2915174`, D-TRADE-049's route matches. Script only, Arthur runs it.
+- **`helm/ingest/one_call_check.py`.** Path: ADR-0001 §4's leg-T boundary puts any provider host/SDK under
+  `helm/` in `helm/ingest/`, and this makes a provider call; `scripts/` is DevOps's lane. Key only via
+  `require_massive_api_key()`; the file imports no `os`, reads no file. Exactly one `requests.get`: AAPL,
+  one daily bar for 2026-11-02 (a Monday, no market holiday), `adjusted=false` as in D-TRADE-039, 15 s
+  timeout, `allow_redirects=False` (a followed redirect would be a second request), no retry or pagination.
+  One stdout line: `ok <status> <rows>` (exit 0) or `fail <status|exception class>` (exit 1). Never prints
+  the key, URL, headers, body or an exception's message. Writes no files, so **this call will not appear in
+  `spend_ledger.csv`** unless recorded by hand.
+- **Why not `fetch_daily_ohlcv`:** it prints `{e}` on failure, and a requests error message carries the URL,
+  query string and key included. It also returns only a DataFrame (status lost), uses 20 s, follows
+  redirects. The new file reuses its URL template so the check hits the same endpoint.
+- **Disclosure, found while reading that path:** on 2026-08-31 my D-TRADE-038 run's 100 HTTP 401 failures went
+  through that same `print(f"...{e}")` and wrote the request URL, key included, into my session transcript.
+  That value was the stale, already-revoked one behind the 401s, and has since been rotated out; it is not
+  in the repo. I did not notice or report it then. `fetch_daily_ohlcv` and `fetch_intraday_ohlcv` still
+  print `{e}` and would do the same with a live key: not changed here (out of this dispatch), reported to CCL.
+- **`tests/test_one_call_check.py`** (stdlib unittest, 15 tests, no network). Every test clears any inherited
+  `MASSIVE_API_KEY` inside `patch.dict` and stubs `requests.adapters.HTTPAdapter.send` to raise, so a bypassed
+  mock fails rather than sends (`GuardIsArmed` proves the stub bites). Covers: ok line and exit 0; one request
+  with the dispatched shape; zero rows reported; planted fake key + exception/response messages containing it
+  never reach stdout or stderr (each test first asserts the planted message does carry the key); non-200 prints
+  the status only; missing or empty key → `fail RuntimeError`, no request; no filesystem calls at runtime; an
+  AST check of the code (no `os` import, no `environ`/`getenv`/`open`, no `.text`/`.url`/`.headers`/`.content`,
+  one `requests.get`) with its own planted bad script. 15/15 normally and under `-I`.
+- **Planted controls on the script (working tree only, file restored byte-identical by sha256):** `print(f"fail
+  {e}")` in the request-error branch → the three exception-leak tests RED, the others still green; dropping
+  `allow_redirects=False` → the one-request test RED. **My first run of these controls was vacuous** — `python
+  -I -m unittest tests.…` cannot import the `tests` package (cwd is not on `sys.path` under `-I`), so it went
+  "red" on an import error with 1 test run. Caught it from the test count and reran via the file itself.
+- Not run live, never run without the mock. No provider call made by this seat; Massive connector unused.
