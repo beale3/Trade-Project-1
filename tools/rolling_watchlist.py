@@ -154,6 +154,13 @@ def _massive_aggs(ticker: str, days_back: int, multiplier: int, timespan: str) -
     df["date"] = (pd.to_datetime(df["t"], unit="ms", utc=True)
                    .dt.tz_convert("America/New_York").dt.tz_localize(None))
     df = df.set_index("date").sort_index()
+    if timespan in ("minute", "hour"):
+        # Ledger item 35 (CCD-agreed rule): since 2026-12-06 Massive also returns the overnight
+        # session (21:00-04:00). Intraday bars keep only 04:00 to before 20:00 on every date --
+        # the pre-12/6 extended session -- on New York local time AFTER conversion (DST-safe),
+        # before any session mask or aggregate reads them. Daily bars are stamped 00:00 and are
+        # not windowed.
+        df = df[(df.index.hour >= 4) & (df.index.hour < 20)]
     df = df.rename(columns={"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"})
     return df[["Open", "High", "Low", "Close", "Volume"]]
 

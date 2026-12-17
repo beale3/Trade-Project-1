@@ -98,6 +98,11 @@ def fetch_intraday_ohlcv(ticker: str, event_date: date, api_key: str) -> pd.Data
     df["date"] = (pd.to_datetime(df["t"], unit="ms", utc=True)
                   .dt.tz_convert("America/New_York").dt.tz_localize(None))
     df = df.set_index("date").sort_index()
+    # Ledger item 35 (CCD-agreed rule): since 2026-12-06 Massive also returns the overnight
+    # session (21:00-04:00). Keep only 04:00 to before 20:00 on every date -- the pre-12/6
+    # extended session -- compared on New York local time AFTER conversion, so DST can't
+    # shift the window. Applied here, where bars enter, before anything else reads them.
+    df = df[(df.index.hour >= 4) & (df.index.hour < 20)]
     df = df.rename(columns={"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"})
     return df[["Open", "High", "Low", "Close", "Volume"]]
 

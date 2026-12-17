@@ -52,7 +52,11 @@ PLANTED = "FAKE.KEY.PLANTED.0002"
 DAY = date(2026, 11, 2)
 LEAKY_URL = ("https://api.massive.com/v2/aggs/ticker/AAPL/range/1/day/2026-11-02/2026-11-02"
              "?adjusted=false&sort=asc&limit=50000&apiKey=" + PLANTED)
-BAR = {"t": 1762059600000, "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 100}
+# One bar ON the requested day, inside the session (09:30 New York). An earlier version used
+# t=1762059600000, which is 2025-11-02 01:00 New York -- a year before DAY and in the overnight
+# hours; it only passed while nothing windowed the intraday frame (ledger item 35).
+BAR = {"t": int(pd.Timestamp("2026-11-02 09:30", tz="America/New_York").timestamp() * 1000),
+       "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 100}
 
 
 def _no_network(*args, **kwargs):

@@ -2748,3 +2748,39 @@ Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `
   key), the 7 normal-response tests green; timeout removed → both timeout tests RED.
 - 10/10 and 2/2 normally and under `-I`, run as files. No provider call; Massive connector unused; the dashboard
   never run for real. Committed locally, not pushed.
+
+### [SDE1 · 2026-12-16] Ledger item 35 (D-TRADE-049 dispatch; CCD-048 from LC's DIR_LC_024; rule agreed by CCD): per-date session window
+- Commit 2 of 2, on top of item 34's commit. Since 2026-12-06 Massive also returns the overnight session (21:00-04:00).
+  CCD's agreed rule replaces the dispatch's 00:00 bound (a local-only first version with that bound was
+  superseded before any push; it's kept on the local branch `sde1/item35-midnight-superseded`): **intraday bars
+  keep only 04:00 to before 20:00 America/New_York on every date**, compared on New York local time after the
+  conversion each site already does (DST-safe), applied once where bars enter, before any mask or aggregate.
+  Sites: `helm/ingest/massive.py fetch_intraday_ohlcv`; the scanner's `_massive_aggs` for minute and hour bars
+  only. Daily bars are stamped 00:00 and are not windowed. Push waits for Arthur's OK.
+- **`tests/test_session_window.py`** (12 tests, no network). Per site: overnight bars at both ends of a day
+  (00:00-03:55, 21:00-23:55) are trimmed; for the scanner, on every day of the 5-day window, interior days
+  included. Edges: 03:55 dropped, 04:00 kept, 19:55 kept, 20:00 dropped. A pre-12/6 response comes back
+  unchanged. DST: bars generated on the UTC clock across 2026-11-01 keep exactly 04:00-19:55 local on each date;
+  08:00Z is kept on 10-30 (04:00 EDT) and dropped on 11-02 (03:00 EST). Scanner only: hourly bars are windowed,
+  the daily path is untouched, and (CCD) the window keys on the TIMESPAN, not on bar times: the same bar times
+  (00:00, 03:00, 04:00, 19:55, 20:00, 21:00) come back whole through `_massive_aggs` as "day" and as only
+  04:00 and 19:55 as "minute".
+- **Controls (working tree, restored byte-identical by sha256):** HELM window removed → its 3 window tests RED;
+  scanner window removed → its 5 RED (hourly and the timespan test included); HELM window computed on the UTC
+  clock with a fixed -5h offset → only the DST test RED; timespan guard replaced by an always-on window → exactly
+  the timespan test and the daily-path test RED.
+- **Fixture:** `tests/test_massive_fetch_no_leak.py`'s intraday success bar was 2025-11-02 01:00 New York (a year
+  off, and in the overnight hours) and only passed while nothing windowed the frame; it's now 2026-11-02 09:30.
+  `tests/test_scanner_fetch_no_leak.py`'s bar has the same wrong date but only feeds the unwindowed daily path,
+  so it isn't touched here.
+- **Figures that can move** (scanner/dashboard; every bar outside 04:00-19:59 on any date of `load_intraday`'s
+  frame is gone): pre-market high/low/pivot, `premarket_high_break`, `premarket_pivot_break`;
+  `opening_range_breakout` (evening bars were counted as regular session); alignment per bar and
+  `firstTriggerTime`, `numTriggerBars`, the chart bars, and `latestAligned` when the latest bars were overnight;
+  every pattern chip, since their sequences lose the overnight bars and the last-6-bar window can change; S3's
+  pattern-price and risk/reward components and its total (risk/reward uses the last intraday close); the
+  simulated-trades panel. Unchanged: pivot levels and prior high/low/close, and every daily-derived figure.
+  **Daily path: not affected.** HELM: Leg-A features and Leg-B inputs for event days pulled after 12/6. All
+  15,561 stored 8/31 bars lie inside the window, so nothing stored changes and nothing is re-pulled.
+- 12/12 normally and under `-I`; all seven suites pass. No provider call; Massive connector unused; scanner and
+  dashboard never run for real. Committed locally, not pushed.
