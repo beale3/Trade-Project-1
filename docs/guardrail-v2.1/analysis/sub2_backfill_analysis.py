@@ -1,3 +1,4 @@
+# Exploratory analysis (ledger item 10, D-TRADE-032), not a test: its input CSV was a temporary file in a 2026-08-14 Claude session's scratch folder, outside this repo, so it cannot be re-run from here (item 31).
 import pandas as pd, numpy as np
 from scipy import stats
 from sklearn.metrics import roc_auc_score, confusion_matrix
