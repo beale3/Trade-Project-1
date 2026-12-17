@@ -2723,3 +2723,28 @@ Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `
   - `sub2_backfill_test.py` and `stage2_audit.py` are still not run (item 30's NOT COVERED). Leg T is
     still SKIP. Armed surface is still {K, 3, unit tests}.
 - Committed locally, **not pushed**, per CCL.
+
+### [SDE1 · 2026-12-16] Ledger item 34 (D-TRADE-049 dispatch; CCD-045/048): web app error handler + ingestion timeout
+- Dispatched by CCL as commit 1 of 2, on origin `48eec91`. Sweep residuals 1 and 3 from my key-printing sweep.
+- **`tools/web/app.py`:** an `@app.errorhandler(Exception)`. An unhandled exception is logged as `unhandled
+  <ClassName> on <METHOD> <path>` (`request.path`, no query string) and answered 500 `{"error": "<ClassName>"}`:
+  never the message, a traceback or a URL. `HTTPException`s (404, 405, ...) are returned unchanged. Without it,
+  Flask's default handler logs the full traceback, message included.
+- **`docs/guardrail-v2.1/code/massive_ingestion.py`:** `timeout=15` on its one `requests.get` (matching the
+  scanner's OHLCV call and the one-call check). Nothing else changed. This file is exploratory (D-TRADE-032);
+  a timeout changes no scoring or filter logic, so I read it as outside D-TRADE-032's §3-§9 scope.
+- **`tests/test_web_app_error_handler.py`** (10 tests, Flask test client, no network, server never started).
+  `POST /api/scan` and `GET /api/health` are made to raise a `RuntimeError` whose message carries a planted
+  fake key (asserted first). The key, `apiKey` and the provider host are absent from the response body and
+  headers, the captured log records, and the default log handler's stderr output (no traceback either). The
+  answer is 500 `{"error": "RuntimeError"}` and the log names class and path. Normal responses pinned: health
+  200 + presence flag, scan 400 on no tickers, scan 200 passthrough, 404 on an unknown path, 405 on PUT/DELETE.
+  `GET /api/scan` is pinned at 404: `static_url_path=""` gives a catch-all GET static route, the same code
+  before and after the handler (checked against HEAD's `app.py`).
+- **`tests/test_massive_ingestion_timeout.py`** (2 tests; loads the file by path): `timeout=15` is passed; the URL,
+  headers, params and the exact set of request arguments are unchanged.
+- **Revert controls (working tree, restored byte-identical by sha256):** decorator removed, so the handler is
+  unregistered → the 3 no-leak tests RED (incl. the stderr check: the default handler's traceback carries the
+  key), the 7 normal-response tests green; timeout removed → both timeout tests RED.
+- 10/10 and 2/2 normally and under `-I`, run as files. No provider call; Massive connector unused; the dashboard
+  never run for real. Committed locally, not pushed.

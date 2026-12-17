@@ -14,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from flask import Flask, jsonify, request, send_from_directory
+from werkzeug.exceptions import HTTPException
 
 from tools.rolling_watchlist import _resolve_massive_api_key
 from tools.web import scan_service, serialize
@@ -61,6 +62,22 @@ def scan():
     )
 
     return jsonify(serialize.build_scan_response(raw_candidates, params))
+
+
+@app.errorhandler(Exception)
+def unhandled_exception(e):
+    """
+    Ledger item 34: without this, Flask's default handler logs an unhandled
+    exception's full traceback, message included -- and a provider error's
+    message can carry the request URL with the key in its query string. Log and
+    answer with the class name only; never the message, a traceback or a URL
+    (request.path excludes the query string). HTTP errors (404, 405, ...) keep
+    Flask's normal response.
+    """
+    if isinstance(e, HTTPException):
+        return e
+    app.logger.error("unhandled %s on %s %s", type(e).__name__, request.method, request.path)
+    return jsonify({"error": type(e).__name__}), 500
 
 
 def _open_browser(port):

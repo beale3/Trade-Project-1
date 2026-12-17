@@ -68,7 +68,7 @@ class MassiveClient:
         url = f"{self.config.base_url}/filings"  # MUST be verified
         params = {"symbol": symbol, "limit": limit}
 
-        resp = requests.get(url, headers=self._headers(), params=params)
+        resp = requests.get(url, headers=self._headers(), params=params, timeout=15)
         resp.raise_for_status()
         data = resp.json()
 
