@@ -2591,3 +2591,25 @@ Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
   -I -m unittest tests.…` cannot import the `tests` package (cwd is not on `sys.path` under `-I`), so it went
   "red" on an import error with 1 test run. Caught it from the test count and reran via the file itself.
 - Not run live, never run without the mock. No provider call made by this seat; Massive connector unused.
+
+### [SDE1 · 2026-12-16] D-TRADE-049 dispatch: `helm/ingest/massive.py` stops printing exception messages (CCL-032 finding)
+- Dispatched by CCL with CCD's agreement, on top of `7a3955b`. `fetch_daily_ohlcv` and `fetch_intraday_ohlcv`
+  now print `type(e).__name__` instead of `{e}` in their failure line; the ticker (and event date) stay in
+  the line. Nothing else changed: the same return values, 20 s timeout, params, URL templates, and redirects
+  left at requests' default. +5/-2, two print lines and their comments.
+- **`tests/test_massive_fetch_no_leak.py`** (stdlib unittest, 12 tests, no network; transport stubbed to raise,
+  `GuardIsArmed` proves it). For each function, a planted fake key in `os.environ` (inside `patch.dict`) and
+  three failure points whose messages carry it: the request raising, a 401 from `raise_for_status()` (the
+  2026-08-31 path) and a bad JSON body. stdout and stderr never contain it, the URL or `apiKey`, and each test
+  first asserts the planted message does carry the key. Also end-to-end through `fetch_universe_daily` and
+  `fetch_sampled_intraday`, which take the planted key from the environment via `require_massive_api_key()`.
+  `BehaviourUnchanged` pins the success frame, the empty-on-failure return, timeout, params, URL and the
+  absence of an `allow_redirects` argument. 12/12 normally and under `-I`, run as a file.
+- **Planted controls (working tree only, restored byte-identical by sha256; all 12 tests loaded each run):**
+  daily print reverted to `{e}` → exactly the 3 daily leak tests + the `fetch_universe_daily` test RED;
+  intraday print reverted → exactly the 3 intraday leak tests + the `fetch_sampled_intraday` test RED.
+- **Same defect outside this dispatch, not changed:** `tools/rolling_watchlist.py` prints `{e}` on its own
+  Massive failures at lines 141 (OHLCV), 332 (catalyst) and 395 (short-interest). That file is the shared
+  scanner the D-TRADE-023 dashboard runs live; reported to CCL. The `{e}` prints in `helm/validation/audit/`
+  are assertion-failure messages with no provider call and are not this defect.
+- Not run live, never run unmocked. No provider call; Massive connector unused. Committed locally, not pushed.

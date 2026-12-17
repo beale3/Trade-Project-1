@@ -54,7 +54,9 @@ def fetch_daily_ohlcv(ticker: str, start_date: date, end_date: date, api_key: st
         resp.raise_for_status()
         results = resp.json().get("results", [])
     except Exception as e:
-        print(f"  [Massive daily pull failed for {ticker}: {e}]")
+        # Class name only: a requests error message carries the URL, and Massive takes
+        # the key in its query string (CCL-032 finding; leaked a revoked key 2026-08-31).
+        print(f"  [Massive daily pull failed for {ticker}: {type(e).__name__}]")
         return pd.DataFrame()
 
     if not results:
@@ -85,7 +87,8 @@ def fetch_intraday_ohlcv(ticker: str, event_date: date, api_key: str) -> pd.Data
         resp.raise_for_status()
         results = resp.json().get("results", [])
     except Exception as e:
-        print(f"  [Massive intraday pull failed for {ticker} {event_date}: {e}]")
+        # Class name only, same reason as fetch_daily_ohlcv.
+        print(f"  [Massive intraday pull failed for {ticker} {event_date}: {type(e).__name__}]")
         return pd.DataFrame()
 
     if not results:
