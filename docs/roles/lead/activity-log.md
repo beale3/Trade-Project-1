@@ -879,11 +879,14 @@ corrected"), then lifted it ("It is ok to lift the hold"). The Lead passed both 
 `f637867` had been committed before the hold reached it.
 **D-TRADE-050** recorded (CCD-038's provider-call rule; the Director approved it between 1:24 and 1:43 PM ET,
 CCD-039).
-**The 2026-08-31 key.** The Massive key was printed through `massive.py`'s error path on 2026-08-31, in
-SDE1's D-TRADE-038 pull output (item 33). Item 20 puts those 401s down to a BOM in the key file, not a
-revoked key, so the printed key was most likely the one live at the time. Item 21 records the third S5
-rotation later that day, verified by the Lead as live and different from the prior key by hash. Whether any
-rotation has happened since that evening is with the Director. No key value is recorded here.
+**The 2026-08-31 key.** A key was printed through `massive.py`'s error path on 2026-08-31, in SDE1's
+D-TRADE-038 pull output (item 33). It was a stale value SDE1's process held from before earlier rotations
+(the 2026-08-31 entries above, Theory 2: a cross-side hash mismatch, unchanged after the rotation and a
+restart), so it was already rotated out. The BOM explains the later file-fallback failure, not the 401s.
+The current key, last replaced 2026-08-31 per the Director, came from the third S5 rotation (item 21), after
+that run. Residual: no record shows whether any later error in SDE1's session printed the current key. The
+Lead's first records commit tonight called it the live key, on a reading of item 20's headline alone; CCD
+read the full entries and corrected it before the push. No key value is recorded here.
 **The one live call (CCD-041, D-TRADE-050).** The Director ran `helm/ingest/one_call_check.py` once, through
 the vault launcher, between 8:04 and 8:05 PM ET (CCD's clock readings), from QA's clone at `3ea9920` (script
 blob `da1d7f7`). Result line: `ok 200 1`. The script writes no ledger row, so the Lead added the call to
