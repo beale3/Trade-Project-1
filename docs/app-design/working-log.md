@@ -2613,3 +2613,33 @@ Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
   scanner the D-TRADE-023 dashboard runs live; reported to CCL. The `{e}` prints in `helm/validation/audit/`
   are assertion-failure messages with no provider call and are not this defect.
 - Not run live, never run unmocked. No provider call; Massive connector unused. Committed locally, not pushed.
+
+### [SDE1 · 2026-12-16] D-TRADE-049 dispatch (CCD-044): the same print fix in `tools/rolling_watchlist.py` (CCL-035)
+- Dispatched by CCL, agreed with CCD; on top of `a26576d`. The scanner's three Massive failure lines —
+  `_massive_aggs` (OHLCV), `lookup_recent_catalyst`, `lookup_short_interest` — now print
+  `type(e).__name__` instead of `{e}`, ticker kept. These are the scanner's only provider requests
+  (lines 132/319/389, each inside the fixed `try`). +7/-3, print lines and comments only.
+- **Import checked before writing tests:** the scanner's top level is imports, defs, one constant
+  (`CATALYST_KEYWORDS`) and the `__main__` guard (AST); a real import printed nothing, started no thread and
+  left the repo's file listing unchanged.
+- **`tests/test_scanner_fetch_no_leak.py`** (stdlib unittest, 19 tests, no network; the scanner imports
+  `requests` inside each function, so `requests.get` is mocked on the module; transport stubbed to raise,
+  `GuardIsArmed` proves it). For each site, a planted fake key in `os.environ` (read by the scanner's own
+  resolver) and three failures whose messages carry it — request error, 401 via `raise_for_status()`, bad
+  JSON — never reach stdout/stderr, nor `apiKey` or the provider host; each test first asserts the planted
+  message carries the key. Per-site pins: failure return (empty frame / `None` / `None`), success return
+  (frame / `True` on a keyword hit, `False` on no articles / the four-field dict), silence on success, URL,
+  exact params, timeout (15/10/10), no `allow_redirects` argument, missing-key path (same return, no
+  request). 19/19 normally and under `-I`, run as a file.
+- **Revert controls (working tree, restored byte-identical by sha256; 19 tests loaded each run):** each site's
+  print back to `{e}` → exactly that site's 3 leak tests RED, the other 16 green.
+- **Sweep, list only (nothing fixed):** within this clone, no other code prints or logs exception text on a
+  provider path. Conditional or out of reach: `docs/guardrail-v2.1/code/massive_ingestion.py:71-72` (Massive,
+  exploratory per D-TRADE-032) lets `raise_for_status()`'s HTTPError propagate uncaught, so a caller's
+  traceback shows the URL, but the key travels in a Bearer header, not the URL; `docs/guardrail-v2.1/code/
+  edgar_mirror.py` (SEC-API.io) makes no request itself and delegates to `Trade/edgar_client.py`, outside this
+  clone and not examined; `tools/web/app.py:73` runs Flask without its own error handler, so an unhandled
+  exception's traceback (message included) would be logged to the console — today none from a provider
+  request can reach it, because the scanner catches all three. Full list in the report to CCL.
+- Not run live; scanner and dashboard never run for real. No provider call; Massive connector unused.
+  Committed locally, not pushed.

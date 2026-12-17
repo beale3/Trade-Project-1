@@ -138,7 +138,9 @@ def _massive_aggs(ticker: str, days_back: int, multiplier: int, timespan: str) -
         resp.raise_for_status()
         results = resp.json().get("results", [])
     except Exception as e:
-        print(f"  [Massive OHLCV lookup failed for {ticker}: {e}]")
+        # Class name only: a requests error message carries the URL, and the key
+        # rides in its query string (CCL-035; same fix as helm/ingest/massive.py).
+        print(f"  [Massive OHLCV lookup failed for {ticker}: {type(e).__name__}]")
         return pd.DataFrame()
 
     if not results:
@@ -329,7 +331,8 @@ def lookup_recent_catalyst(ticker: str, lookback_days: int = 4, api_key: str = N
         resp.raise_for_status()
         articles = resp.json().get("results", [])
     except Exception as e:
-        print(f"  [catalyst lookup failed for {ticker}: {e}]")
+        # Class name only, same reason as _massive_aggs.
+        print(f"  [catalyst lookup failed for {ticker}: {type(e).__name__}]")
         return None
 
     if not articles:
@@ -392,7 +395,8 @@ def lookup_short_interest(ticker: str, api_key: str = None):
         resp.raise_for_status()
         results = resp.json().get("results", [])
     except Exception as e:
-        print(f"  [short-interest lookup failed for {ticker}: {e}]")
+        # Class name only, same reason as _massive_aggs.
+        print(f"  [short-interest lookup failed for {ticker}: {type(e).__name__}]")
         return None
 
     if not results:
