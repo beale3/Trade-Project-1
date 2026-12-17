@@ -51,13 +51,18 @@ PYTEST_DISCOVERY_RE = re.compile(r"^(test_.*\.py|.*_test\.py)$")
 #
 # Entering a leg here is deliberate and one-way: once its target is declared shipped, the only way back
 # to a green gate is to restore the target, never to let the leg quietly stand down. Legs whose target
-# has NOT shipped (T, G, lint/type-check, unit tests) are absent from this map on purpose and keep
-# their computed, tracked-only SKIP reasons.
+# has NOT shipped (T, G, lint/type-check) are absent from this map on purpose and keep their computed,
+# tracked-only SKIP reasons.
 SHIPPED_TARGETS = {
     # leg 3 -- CV reproducibility. The engine shipped at Stage 4 and leg 3 armed on 2026-08-31.
     "3": (
         "helm/validation/engine/leg_b.py",
         "helm/validation/engine/bar.py",
+    ),
+    # unit tests -- the item-20 key-reader suite. Armed on 2026-12-16 (ledger item 30), entered here in
+    # the same commit that armed it (harness-design.md B.1).
+    "unit tests": (
+        "tests/test_massive_key_resolution.py",
     ),
 }
 

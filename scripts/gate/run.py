@@ -24,6 +24,10 @@ leg K alone -- with the engine still on disk and working. The shipped targets ar
 legs/repo_files.py (SHIPPED_TARGETS) and checked in the loop below for every leg, before its checker
 runs. Legs whose target has not shipped keep their computed, tracked-only SKIP reasons.
 
+Item-30 (Dec 2026): the unit-tests leg is ARMED on one named stdlib-unittest suite (legs/unit_tests.py),
+declared in SHIPPED_TARGETS like leg 3. Leg K's description no longer names docs/security/key-denylist.md
+as its authority: the K0-K6 rules it enforces are the ones coded in legs/secret_scan.py.
+
 Usage:
     python scripts/gate/run.py
 """
@@ -39,6 +43,7 @@ sys.path.insert(0, REPO_ROOT)
 import legs.secret_scan as secret_scan  # noqa: E402
 import legs.cv_reproducibility as cv_reproducibility  # noqa: E402
 import legs.repo_files as repo_files  # noqa: E402
+import legs.unit_tests as unit_tests  # noqa: E402
 
 
 # --- Per-leg checkers: each returns ("ARMED", run_fn) or ("SKIP", computed_reason_string). ---
@@ -68,12 +73,11 @@ def check_lint_typecheck():
 
 
 def check_unit_tests():
-    path = repo_files.first_tracked_matching(repo_files.PYTEST_DISCOVERY_RE)
-    if path:
-        return "SKIP", f"a tracked pytest-discoverable file exists ({path}) but pytest is not yet wired -- next DevOps task"
-    if repo_files.tracked("helm/validation/audit/stage2_audit.py"):
-        return "SKIP", "no pytest-discoverable suite, but helm/validation/audit/stage2_audit.py is a real 8-test suite (run separately, not on a pytest path -- QA Stage-3 F-2, noted not pressed)"
-    return "SKIP", "no tracked test suite exists yet"
+    # ARMED since ledger item 30, with no SKIP path -- the same shape as leg 3. Its suite is declared in
+    # repo_files.SHIPPED_TARGETS, so an untracked suite is ABSENT -> FAIL from the loop in main(), and
+    # unit_tests.main_check also verifies its own REQUIRED_TRACKED before running anything, so a
+    # manifest edit alone cannot disarm it. It runs ONE named suite, never discovered files.
+    return "ARMED", unit_tests.main_check
 
 
 def check_leg_3():
@@ -95,12 +99,12 @@ def check_leg_c():
 
 
 LEG_TABLE = [
-    ("K", "SecOps ORACLE / DevOps wires", "no-secret (docs/security/key-denylist.md)", check_leg_k),
+    ("K", "SecOps ORACLE / DevOps wires", "no-secret -- rules K0-K6 as coded in legs/secret_scan.py", check_leg_k),
     ("T", "SecOps ORACLE / DevOps wires", "provider-taint, static", check_leg_t),
     ("3", "QA VERIFIER / DevOps wires", "CV reproducibility -- shipped helm/validation/engine reproduces QA's audited numbers", check_leg_3),
     ("G", "FinOps PARTIAL / DevOps wires", "spend guard block-on-breach", check_leg_g),
     ("lint/type-check", "DevOps/B3", "ruff+mypy", check_lint_typecheck),
-    ("unit tests", "DevOps/B3", "pytest", check_unit_tests),
+    ("unit tests", "DevOps/B3", "stdlib unittest -- tests/test_massive_key_resolution.py only", check_unit_tests),
     ("C", "Legal HUMAN", "compliance", check_leg_c),
 ]
 

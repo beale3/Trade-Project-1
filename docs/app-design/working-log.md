@@ -2488,3 +2488,72 @@ Dispatched by CCL (Lead 4) [Via messenger]. Source: CCD-024 (SEV4), follow-up to
   item-28-class hole there (run, not inferred). Leg K's PASS line still names the untracked doc as its
   authority — provenance only. Unarmed legs not probed. (5) Real-data reproducibility stays open pending
   SDE1's helm/ingest lane. (6) No defect was ever staged: QA-1's `git add` restored HEAD's bytes first.
+
+### 2026-12-16 — DevOps (Trade - DevOps): ledger item 30 — unit-tests leg armed; leg K's label corrected
+
+Dispatched by CCL (Lead 4) [Via messenger]. Base `2915174`.
+
+- **Unit-tests leg ARMED** (`scripts/gate/legs/unit_tests.py`, stdlib `unittest`, no pytest). It runs
+  ONE named suite, `tests/test_massive_key_resolution.py`, and nothing else. The suite is named, not
+  discovered, for the reason item 27 gave for leg 3's declared targets: discovery would let a new or
+  renamed file change what the gate runs without anyone deciding it. This reason turned out to be concrete,
+  not theoretical (see NOT COVERED). RED on: import failure; any failure, error or unexpected
+  success; no test executed (zero collected, or every test skipped). A single skip stays green and is
+  printed in the PASS line.
+- **Child process, always under `python -I`,** whatever mode the gate runs in. So the runner and standalone,
+  normal and `-I`, give the same verdict, and the suite's patches of `builtins.open`/`os.environ` stay out
+  of the gate's own process. The child's environment is a copy with **`MASSIVE_API_KEY` removed by name**
+  (the value is never read). The suite already clears it inside `patch.dict`; this is the second layer, so
+  a future test that forgets cannot pass off the real key (LL-48) or reach the provider with it (CCD-038).
+- **Manifest and leg-side check, both.** `"unit tests"` is in `SHIPPED_TARGETS` in this commit (B.1). The
+  leg also has its own `REQUIRED_TRACKED`, checked before the child starts. My call, because the leg
+  *executes* a file, so item 28's question ("is the code I am about to run the code this commit ships?")
+  applies unchanged. Control (g) shows the defect it closes.
+- **A bug found by my own control (f).** Planting `setUpModule` that raises `SkipTest` should have
+  skipped every test, but the leg ran all nine and passed. Cause: unittest locates module fixtures through
+  `sys.modules[test.__module__]` and silently skips them when the lookup misses, and the child loaded the
+  suite by path without registering it. Any suite needing module-level setup would have run without it.
+  Fixed by registering the module before executing it. Control (i) confirms `setUpModule` now runs.
+  After the fix, (f) printed `-1 executed` (unittest counts a module-level skip as one skip with zero
+  tests run), so the count is now clamped at 0. The verdict was already correct.
+- **Leg K's label** now reads `no-secret -- rules K0-K6 as coded in legs/secret_scan.py`. It no longer
+  names `docs/security/key-denylist.md` as its authority. No rule changed. The doc remains SecOps's
+  authored description, and QA found un-indexing it leaves every positive control biting.
+- **Docs:** `HANDOVER.md`'s pytest line now reads "pytest is not installed; whether to install it is a
+  separate toolchain decision, not yet taken." The "do not install" wording came from CCL's item-20
+  message, read by me as a standing ban. I also updated its leg table, controls, §1, §4 and LL lines.
+  `harness-design.md` §B.1's "not shipped" list and §B.3's unit-tests row were stale and are updated.
+  They are not on the dispatch list, so this is my scope call.
+- **Controls, working tree only, each reverted and checked** (worktree equals the staged index, suite
+  sha256 unchanged, gate exit 0 after each). Gate `-I` exit / standalone `-I` exit:
+  (a) planted failing assertion: 1/1, `ARMED -> FAIL`, "1 failed".
+  (b) suite un-indexed: 1/1, `ABSENT -> FAIL`.
+  (c) imports, zero tests: 1/1, "no test executed".
+  (d) planted import of a missing module: 1/1, "cannot be imported -- ModuleNotFoundError".
+  Mine:
+  (e) one test skipped: 0/0, "1 skipped" shown.
+  (f) every test skipped: 1/1.
+  (g) manifest key renamed + suite un-indexed: 1/1, leg-side RED, zero lines showing the suite ran.
+  (h) planted `"MASSIVE_API_KEY" in os.environ` check: green as built, 1/1 with the strip disabled. This
+  shell does hold the variable (checked for presence only). The planted check uses `assertFalse(... in
+  ...)` deliberately, because `assertNotIn` would print the environment on failure.
+  (i) `setUpModule` sets a flag a test asserts: 0/0.
+- **Clean, all exit 0, normally and under `-I`:** `run.py`, `unit_tests.py`, `cv_reproducibility.py
+  --selftest`, `secret_scan.py --selftest`, `tests/test_massive_key_resolution.py`.
+- **NOT COVERED:**
+  - `docs/guardrail-v2.1/analysis/sub2_backfill_test.py` is not run by any leg, and I did not run it. It
+    was read only. It is **not a test**: 0 assertions, 0 test functions, 32 `print` calls. At import time
+    it reads a CSV from an absolute path inside a different Claude session's scratchpad, outside the repo,
+    which I did not open. Arming it would need, in order: its owner stating what it should prove; that
+    input committed as a tracked fixture with provenance; a rewrite as assertions; and a decision to make
+    its pandas/scipy/sklearn imports gate dependencies. The `_test.py` suffix looks like a naming accident,
+    and it is the concrete case for naming suites instead of discovering them: a discoverer would have
+    executed an analysis script that reads from another session's folder.
+  - `helm/validation/audit/stage2_audit.py` (8 tests, QA's audit, run separately) is not run by this leg.
+  - Leg T is still SKIP, waiting on SDE1's helm/ingest lane. G, lint/type-check and C are unchanged.
+  - The leg proves the suite passes, not that the suite is complete. The suite is still the item-20 key
+    reader only.
+  - `repo_files.PYTEST_DISCOVERY_RE` and `first_tracked_matching` have no callers now. I left them in place
+    rather than widen the diff.
+  - Armed surface is {K, 3, unit tests}.
+- Committed locally, **not pushed**, per CCL.
