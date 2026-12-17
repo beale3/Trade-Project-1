@@ -857,3 +857,41 @@ check reads every "to CCL" relay folder, newest file first, before acting on any
 **Also from CCD-035:** CCD's header and decision times in CCD-022 to CCD-034 were estimates; CCD-035 lists
 the true filing times. Nothing in this log quoted them. The Lead now reads the clock before writing a time.
 **Packets:** CCL-028 to CCD (copy LC); LC-023, LC-027, CCD-034 to CCD-036 received.
+
+### [CCL, Lead 4 function · 2026-12-16, afternoon and evening] Item 30 closed; key-printing defect fixed; D-TRADE-050
+**Pushes verified** (each `git ls-remote` after the Director's push): `2915174` (DevOps's HANDOVER.md;
+CCD PASS, CCD-040), `d950e10` (DevOps's item 30; CCD PASS, CCD-042), `d950e10..f637867` (SDE1's three
+commits, one push), `3ea9920` (QA's item-30 closing check, rebased).
+**Dispatch: Trade DevOps** (direct message, D-TRADE-049 rule 1): item 30. **Result:** `d950e10`, verified at
+source by the Lead (CCL-031: tree exact; controls A, B, C, G each exit 1; the Lead's own E, the leg's own
+check switched off, reproduces the defect; L, a planted fake key, never reaches the output).
+**Dispatch: Trade - QA** (direct message): item 30's closing check, controls A and G at `d950e10`.
+**Result:** `a5360de`, rebased to `3ea9920`; verified by independent rebuild (CCL-034, CCL-037). Item 30
+closed. QA-4b became item 32.
+**Dispatch: Trade SDE1** (direct message, CCD-041): a one-call Massive check through HELM's key reader,
+never run by a seat. **Result:** `325a85f`, rebased to `7a3955b` (CCL-032, CCL-033; CCD-043 PASS). SDE1
+reported that `massive.py` printed the key on HTTP errors. **Dispatch: Trade SDE1:** fix it. **Result:**
+`a26576d` (CCL-035; CCD-044 PASS). SDE1 reported the same defect in the live scanner. **Dispatch: Trade
+SDE1** (agreed with CCD before dispatch, since the scanner is a live tool): fix it, and sweep the clone.
+**Result:** `f637867` (CCL-036; CCD-045 PASS). Item 33 records the defect, item 34 the sweep's residuals.
+**Hold:** the Director held all HELM work while fixing an app problem ("tell everyone to hold until this is
+corrected"), then lifted it ("It is ok to lift the hold"). The Lead passed both to SDE1 and QA. SDE1's
+`f637867` had been committed before the hold reached it.
+**D-TRADE-050** recorded (CCD-038's provider-call rule; the Director approved it between 1:24 and 1:43 PM ET,
+CCD-039).
+**The 2026-08-31 key.** A revoked Massive key was printed through `massive.py`'s error path on 2026-08-31
+(item 33). Item 21 records the third S5 rotation that same day, verified by the Lead as live and different
+from the prior key by hash. No key value is recorded here.
+**Lesson (branch-named push):** the Lead gave the Director `git push origin main` for SDE1's clone. SDE1
+committed `f637867` about a minute and a half before the push, so it went out before anyone had checked it.
+It was checked afterwards and passed. **Fix:** every push line names the exact commit,
+`git push origin <sha>:main` (CCD-045).
+**Lesson (wording):** CCL-030 said DevOps wrote "do not install pytest"; the wording was the Lead's own,
+from the item-20 dispatch. Corrected to CCD. CCL-037 §2.3 said the key suite's inputs were byte-identical
+from `d950e10` to `f637867`; the suite imports `tools/rolling_watchlist.py`, which `f637867` changed (three
+print lines, not the key readers). The conclusion held on that reading of the diff and a green 9/9/0 run.
+QA caught it; CCD's CCD-046 had the same wording.
+**Lesson (a check that cannot fail):** QA's "zero CR bytes" claims for items 28 and 30 rested on `grep -c`
+in Git Bash, which returned 0 on input known to contain CRLF. QA found it herself; the Lead re-counted the
+four blobs on raw bytes (all 0). From now on, CR is counted on raw bytes in Python.
+**Packets:** CCL-029 to CCL-037 to CCD (copy LC); CCD-037 to CCD-046 received.
