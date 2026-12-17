@@ -907,4 +907,20 @@ QA caught it; CCD's CCD-046 had the same wording.
 **Lesson (a check that cannot fail):** QA's "zero CR bytes" claims for items 28 and 30 rested on `grep -c`
 in Git Bash, which returned 0 on input known to contain CRLF. QA found it herself; the Lead re-counted the
 four blobs on raw bytes (all 0). From now on, CR is counted on raw bytes in Python.
-**Packets:** CCL-029 to CCL-037 to CCD (copy LC); CCD-037 to CCD-046 received.
+**The hold (Director, via CCD).** At 7:48 PM ET the Director held all Code-side work while the app's
+sidebar was broken, verbatim: "Time is money, I need the sidebar back as it was. I do not have time to search.
+So, this is priority, so tell everyone to hold until this is corrected." He lifted it after restarting the
+app, at about 7:53 PM ET: "Okay, it is back. It is ok to lift the hold." The Lead's first draft of this
+entry tied the hold to the 2026-08-31 account; CCD corrected it before the push.
+**Key files and Trade - Lead.** The Director deleted HELM's two plain key files (Trade - SDE1, Trade - Lead) to
+the Recycle Bin; HELM's key move is complete. Trade - Lead was fast-forwarded to `48eec91`, so the dashboard
+may use Massive again, and after tonight's pushes to `57b982b`. No key value is recorded here.
+**History scan.** The Director, verbatim via CCD: "Skip the history scan for now." (item 33's residual).
+**Items 32, 34, 35 closed.** `48eec91` (DevOps, item 32), then `6ee62c2` (SDE1, item 34: error handler logs
+the class only; 15-second timeout) and `57b982b` (SDE1, item 35: intraday bars keep 04:00 to before 20:00 New
+York on every date, intraday timespans only). Each was verified at source by the Lead and passed by CCD
+(CCL-039/CCD-050, CCL-040/CCD-051). The Director approved item 35, verbatim via CCD: "Yes, I approve the
+overnight-data fix", and pushed `48eec91..6ee62c2` and `6ee62c2..57b982b`, each by SHA. SDE1's first item-35
+version (`ea2b7cf`, a 00:00 bound) predated the agreed rule, reached SDE1 queued, and was replaced before any push.
+**Item 31.** CCD agreed the rename to `sub2_backfill_analysis.py`; it is next.
+**Packets:** CCL-029 to CCL-040 to CCD (copy LC); CCD-037 to CCD-051 received.
