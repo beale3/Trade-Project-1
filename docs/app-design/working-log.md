@@ -2784,3 +2784,21 @@ Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `
   15,561 stored 8/31 bars lie inside the window, so nothing stored changes and nothing is re-pulled.
 - 12/12 normally and under `-I`; all seven suites pass. No provider call; Massive connector unused; scanner and
   dashboard never run for real. Committed locally, not pushed.
+
+### [SDE1 · 2026-12-22] abcd_pattern lookahead fix + causal test (CCD-085, dispatched by CCL)
+- Commit 1 of 2, on `ba6f1f9` plus the rebased handover note. Approved by Arthur for the build only; no push.
+- **`tools/rolling_watchlist.py detect_abcd_pattern`:** the search for D (first close above B) starts at
+  `c_i + order`, the bar that confirms C, not `c_i + 1`. `find_swing_points` can only confirm a swing low once
+  `order` more bars exist, so on a full frame the old search could fire up to `order - 1` bars before C was
+  knowable. An early breakout does not discard the pattern: if price is still above B at confirmation the trigger
+  is that bar, otherwise the next close above B. Docstring corrected to match. No other detector changed.
+- **`tests/test_abcd_causal.py`** (6 tests, synthetic bars, no network, no key). Causal: every trigger at bar i on
+  a full frame also fires at i on `frame[:i+1]`, on the planted cases and on 8 seeded random walks for each of
+  orders 2, 3 and 4, with a no-trigger guard on each. Exact bars: breakout 1 and 2 bars after C and still up →
+  the confirming bar; fell back to B, broke out later → the later bar; fell back, never returned → no trigger;
+  breakout after confirmation → unchanged.
+- **Controls:** on the `ba6f1f9` detector 5 of the 6 tests go RED (only the late-breakout one passes, as it should);
+  search start one bar late, one bar early, and a variant that discards early-breakout patterns each go RED (run
+  on scratch copies outside the repo, all 6 tests loaded each time).
+- 6/6 normally and under `-I`; the seven existing suites pass. Not wired into the gate here (separate DevOps
+  commit). No provider call. Committed locally, not pushed.

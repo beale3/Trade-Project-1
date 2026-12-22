@@ -1052,8 +1052,13 @@ def find_swing_points(series: pd.Series, order: int = 3):
 def detect_abcd_pattern(df: pd.DataFrame, order: int = 3) -> pd.Series:
     """
     ABCD: A (swing low) -> B (swing high) -> C (higher low than A, i.e. a
-    pullback that holds above A) -> D (breakout above B). Trigger fires on
-    the bar where price closes back above B after forming a valid C.
+    pullback that holds above A) -> D (breakout above B). C is a swing low,
+    which is only confirmed once `order` more bars have closed, so the search
+    for D starts at that confirming bar (c_i + order), never earlier. Trigger
+    fires on the first bar from there on that closes above B. An earlier close
+    above B does not discard the pattern: if price is still above B when C is
+    confirmed, the trigger is the confirming bar; if not, it is the next close
+    above B.
     """
     close = df["Close"]
     is_low, is_high = find_swing_points(close, order)
@@ -1077,8 +1082,9 @@ def detect_abcd_pattern(df: pd.DataFrame, order: int = 3) -> pd.Series:
         if not (c_price > a_price and c_price < b_price):
             continue  # C must be a HIGHER low than A, and below B
 
-        # Look for the first close after C that breaks above B (= point D)
-        for d_i in range(c_i + 1, n):
+        # First close above B (= point D) from the bar that confirms C onwards.
+        # Before c_i + order, C could not yet have been known (no lookahead).
+        for d_i in range(c_i + order, n):
             if close.iloc[d_i] > b_price:
                 trigger[d_i] = True
                 break
