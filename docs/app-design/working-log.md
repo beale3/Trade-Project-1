@@ -2802,3 +2802,10 @@ Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `
   on scratch copies outside the repo, all 6 tests loaded each time).
 - 6/6 normally and under `-I`; the seven existing suites pass. Not wired into the gate here (separate DevOps
   commit). No provider call. Committed locally, not pushed.
+
+### [SDE1 · 2026-12-22] Records note: abcd_pattern was scored with lookahead (CCD-085, dispatched by CCL)
+- Commit 2 of 2. `docs/eval/d-trade-042-cv-reaudit.md` gets a dated note at the end; nothing above it changed.
+  abcd_pattern was scored with lookahead and has not been re-scored. Its FAIL stands as recorded and is a
+  sample-size result (129 / 19 against a floor of 30 each; UNMEASURED under D-TRADE-044), not a performance one.
+- Own run on the tracked `intraday_5m.csv`: the per-day fired flag changes on 0 of 150 event days (130 / 20 before
+  and after; 129 / 19 on the audit's 148). Same as CCD's trial figures. No provider call. Not pushed.

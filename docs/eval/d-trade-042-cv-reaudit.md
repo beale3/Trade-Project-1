@@ -145,3 +145,22 @@ legitimate doesn't change the process risk (even unconscious). **Recommendation:
 - **Leg-B construction: defensible-as-disclosed, but confounded — DROPPED verdict stands as computed, with
   the confound caveat attached; any re-construction needs fresh sign-off before running, not after seeing
   this result.**
+
+## Note 2026-12-22 — abcd_pattern was scored with lookahead (SDE1, CCD-085)
+
+- **What was wrong:** when this audit and the original run were made, `detect_abcd_pattern` could fire up to 2
+  bars before its point C was knowable (C is only confirmed 3 bars later). Both scored it on full-day frames, so
+  abcd_pattern was scored with lookahead. The detector is fixed in the commit just before this note
+  (`tests/test_abcd_causal.py` is the proof).
+- **What was not done:** abcd_pattern has **not been re-scored**. No cross-validation was re-run.
+- **The FAIL stands as recorded.** It is a sample-size result, not a performance result: 129 fired / 19 not
+  fired, against a floor of 30 on each side. Under D-TRADE-044 the recorded verdict is UNMEASURED on all three
+  horizons. It says nothing about whether the pattern works.
+- **Effect on the Leg-A input (measured, SDE1's own run):** Leg A uses one flag per event day, "fired on any bar
+  that day". Old and fixed detector on `helm/storage/data/intraday_5m.csv` (sha256 `72218f6462de…`): the flag
+  changes on **0 of 150** event days, 130 fired / 20 not fired both before and after. On this audit's 148 usable
+  events it is 129 / 19 both before and after. What moves is the trigger bar inside the day: 115 of the old
+  detector's 413 trigger bars could not have fired at that bar in real time; with the fix, 0 of 408.
+- **Filter, to re-check:** per (ticker, event_date), bars sorted by `bar_ts`, `detect_abcd_pattern(bars).any()`
+  with the `ba6f1f9` detector and the fixed one. Usable = a daily row before the event day and at least 21 after
+  it. "Could not have fired" = fires at bar i on the full day but not at i on the bars up to i.
