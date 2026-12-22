@@ -1,18 +1,33 @@
 """
-Unit-tests leg (DevOps/B3, ledger item 30, Dec 2026) -- runs exactly ONE suite, with stdlib unittest.
+Unit-tests leg (DevOps/B3, ledger item 30, Dec 2026) -- runs exactly the suites NAMED in SUITES below,
+with stdlib unittest. Since CCD-085/086 (2026-12-22) that is two:
 
-Suite: tests/test_massive_key_resolution.py (the 9-test key-reader proof from ledger item 20).
-Nothing else is run: not docs/guardrail-v2.1/analysis/sub2_backfill_test.py, not any file found by a
-pattern. The suite is NAMED, not discovered, for the same reason leg 3's targets are declared rather
-than computed (item 27): discovery would let a new file -- or a renamed one -- change what the gate
-runs without anyone deciding it. Adding a suite to this leg is a reviewed edit to SUITES below, and its
-path goes into repo_files.SHIPPED_TARGETS in the same commit (harness-design.md B.1).
+  * tests/test_massive_key_resolution.py -- the 9-test key-reader proof from ledger item 20;
+  * tests/test_abcd_causal.py -- the 6-test proof that tools/rolling_watchlist.py detect_abcd_pattern
+    does not look ahead (CCD-085).
+
+Nothing else is run: not the other files under tests/, not any file found by a pattern. The suites are
+NAMED, not discovered, for the same reason leg 3's targets are declared rather than computed (item 27):
+discovery would let a new file -- or a renamed one -- change what the gate runs without anyone deciding
+it. Each suite runs in its own child, and every suite runs even when an earlier one is RED. Adding a
+suite to this leg is a reviewed edit to SUITES below, and its path goes into
+repo_files.SHIPPED_TARGETS in the same commit (harness-design.md B.1).
 
 pytest is not used. It is not installed; whether to install it is a separate toolchain decision, not
-yet taken. unittest is in the standard library, so this leg adds no dependency.
+yet taken. unittest is in the standard library.
+
+DEPENDENCY (CCD-086): BOTH suites import tools/rolling_watchlist.py, which imports numpy, pandas and
+matplotlib at module level. So this leg needs all three in the interpreter that runs the gate. That is
+not new with the abcd suite: the key suite has imported the scanner since item 20, so the leg has needed
+them since it armed (item 30); it was not written down until CCD-086. Without any of them a suite cannot
+be imported and the leg is RED ("cannot be imported -- ModuleNotFoundError ..."), never a SKIP: there is
+no code path here that turns a missing dependency into a skip, and neither suite guards its imports
+(shown by planting an unimportable pandas: both suites RED, exit 1). The child sets MPLBACKEND=Agg
+unless the caller set it, so no display is needed.
 
 Verdict -- RED (exit 1) on any of:
-  * the suite cannot be imported (syntax error, failing import, error at module level);
+  * a suite cannot be imported (syntax error, failing import -- including a missing numpy, pandas or
+    matplotlib -- or an error at module level);
   * any test fails or errors, or a test marked expectedFailure unexpectedly passes;
   * no test executed: zero tests collected, or every collected test skipped (LL-48);
   * the executed count is not EXACTLY the suite's expected count in SUITES, or any test is skipped
@@ -32,11 +47,11 @@ count is the contract, so dropping a load-bearing test is a visible, reviewed ed
 of a silent change to the suite.
 
 How it runs: in a CHILD process, always under `python -I`, whatever mode the gate itself runs in. So
-run.py and standalone, normal and -I, all execute the suite the same way and reach the same verdict.
-The child also keeps the suite's patches of builtins.open / os.environ out of the gate's own process.
+run.py and standalone, normal and -I, all execute each suite the same way and reach the same verdict.
+The child also keeps the key suite's patches of builtins.open / os.environ out of the gate's own process.
 
 The child's environment is a copy of the gate's with MASSIVE_API_KEY REMOVED (popped by name; the value
-is never read or printed). The suite already clears the key inside patch.dict for every test; this is
+is never read or printed). The key suite already clears the key inside patch.dict for every test; this is
 the second layer, so a future test that forgets to cannot pass off the developer's real key (LL-48) and
 cannot reach the provider with it (CCD-038).
 
@@ -51,12 +66,13 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 LEG_ID = "unit tests"
-SUITE_RELPATH = "tests/test_massive_key_resolution.py"
 
 # Named suite -> the EXACT number of tests it must execute, with none skipped (ledger item 32). Change a
 # count only in the same commit that changes the suite, and say why in that commit.
 SUITES = {
-    SUITE_RELPATH: 9,   # KeyPresent 2, KeyAbsent 4, NeverReadsAFile 2, StrictReaderIsWhatIngestUses 1
+    "tests/test_massive_key_resolution.py": 9,  # KeyPresent 2, KeyAbsent 4, NeverReadsAFile 2,
+                                                # StrictReaderIsWhatIngestUses 1
+    "tests/test_abcd_causal.py": 6,             # AbcdCausal 6 (CCD-085/086)
 }
 
 # This leg's own binding to the committed tree, checked before the child is started and independent of

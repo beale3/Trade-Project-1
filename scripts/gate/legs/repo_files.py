@@ -59,10 +59,12 @@ SHIPPED_TARGETS = {
         "helm/validation/engine/leg_b.py",
         "helm/validation/engine/bar.py",
     ),
-    # unit tests -- the item-20 key-reader suite. Armed on 2026-12-16 (ledger item 30), entered here in
-    # the same commit that armed it (harness-design.md B.1).
+    # unit tests -- the item-20 key-reader suite, armed on 2026-12-16 (ledger item 30), and the abcd
+    # causal suite, added on 2026-12-22 (CCD-085/086). Each entered here in the same commit that put it
+    # in legs/unit_tests.py SUITES (harness-design.md B.1).
     "unit tests": (
         "tests/test_massive_key_resolution.py",
+        "tests/test_abcd_causal.py",
     ),
 }
 

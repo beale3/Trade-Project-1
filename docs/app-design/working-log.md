@@ -2809,3 +2809,28 @@ Dispatched by CCL (Lead 4) [Via messenger]. Decided by CCD (CCD-044 §5). Base `
   sample-size result (129 / 19 against a floor of 30 each; UNMEASURED under D-TRADE-044), not a performance one.
 - Own run on the tracked `intraday_5m.csv`: the per-day fired flag changes on 0 of 150 event days (130 / 20 before
   and after; 129 / 19 on the audit's 148). Same as CCD's trial figures. No provider call. Not pushed.
+
+### [DevOps · 2026-12-22] abcd causal suite added to the gate's unit-tests leg (CCD-085/086, dispatched by CCL)
+- One commit on `d7f5763` (SDE1's three commits, from CCL's bundle, SHAs kept). Arthur approved adding the test
+  to the gate before any push; this covers the build, not a push.
+- **`scripts/gate/legs/unit_tests.py`:** `SUITES` now names two suites, each at an exact count:
+  `tests/test_massive_key_resolution.py` 9 (unchanged) and `tests/test_abcd_causal.py` 6. The same rules hold for
+  both: RED unless exactly that many execute with 0 skipped and 0 expected failures. Each runs in its own `-I`
+  child with `MASSIVE_API_KEY` removed, and both run even if the first is RED. Docstring corrected from "exactly ONE
+  suite" and now states the dependency.
+- **`scripts/gate/legs/repo_files.py`:** `tests/test_abcd_causal.py` added to `SHIPPED_TARGETS["unit tests"]`, so the
+  leg's `REQUIRED_TRACKED` covers it too.
+- **`scripts/gate/run.py`:** LEG_TABLE description ("…test_massive_key_resolution.py only" → "the 2 suites named in
+  legs/unit_tests.py SUITES"), the `check_unit_tests` comment and the Item-30 docstring paragraph corrected. Same
+  correction in `docs/roles/devops/harness-design.md` B.3 and `HANDOVER.md`.
+- **Dependency, and a correction to the dispatch's premise:** the leg needs numpy, pandas and matplotlib, but this is
+  NOT new. The key suite has imported `tools.rolling_watchlist` (which imports all three at module level) since
+  item 20, so the leg has needed them since it armed in item 30. It was never written down; it is now. Without
+  them the leg is RED (`cannot be imported`), never SKIP.
+- **Controls** (full gate, `python -I scripts/gate/run.py`, key removed; each restored to exit 0, restore proved by
+  throwaway-index write-tree = index write-tree = base, plus sha256): ba6f1f9 detector restored → exit 1 (abcd suite
+  RED, key suite still PASS); one abcd test removed → exit 1 (5 of 6); abcd suite un-indexed → exit 1
+  (`ABSENT -> FAIL`); failing test in the key suite → exit 1 (abcd suite still PASS); unimportable pandas planted →
+  exit 1 (both suites `cannot be imported`).
+- Not covered: the other six suites under `tests/` are still not in the gate (not dispatched). No provider call;
+  Massive connector unused. Committed locally, not pushed.

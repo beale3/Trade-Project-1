@@ -24,9 +24,12 @@ leg K alone -- with the engine still on disk and working. The shipped targets ar
 legs/repo_files.py (SHIPPED_TARGETS) and checked in the loop below for every leg, before its checker
 runs. Legs whose target has not shipped keep their computed, tracked-only SKIP reasons.
 
-Item-30 (Dec 2026): the unit-tests leg is ARMED on one named stdlib-unittest suite (legs/unit_tests.py),
-declared in SHIPPED_TARGETS like leg 3. Leg K's description no longer names docs/security/key-denylist.md
-as its authority: the K0-K6 rules it enforces are the ones coded in legs/secret_scan.py.
+Item-30 (Dec 2026): the unit-tests leg is ARMED on named stdlib-unittest suites (legs/unit_tests.py),
+declared in SHIPPED_TARGETS like leg 3. It armed on one suite, the item-20 key reader; CCD-085/086
+(2026-12-22) added tests/test_abcd_causal.py. Both suites import the scanner, so the leg needs numpy,
+pandas and matplotlib (true since item 30, written down in CCD-086) and is RED without them.
+Leg K's description no longer names docs/security/key-denylist.md as its authority: the K0-K6 rules it
+enforces are the ones coded in legs/secret_scan.py.
 
 Usage:
     python scripts/gate/run.py
@@ -73,10 +76,11 @@ def check_lint_typecheck():
 
 
 def check_unit_tests():
-    # ARMED since ledger item 30, with no SKIP path -- the same shape as leg 3. Its suite is declared in
+    # ARMED since ledger item 30, with no SKIP path -- the same shape as leg 3. Its suites are declared in
     # repo_files.SHIPPED_TARGETS, so an untracked suite is ABSENT -> FAIL from the loop in main(), and
     # unit_tests.main_check also verifies its own REQUIRED_TRACKED before running anything, so a
-    # manifest edit alone cannot disarm it. It runs ONE named suite, never discovered files.
+    # manifest edit alone cannot disarm it. It runs the suites named in unit_tests.SUITES (the key
+    # reader and, since CCD-085/086, the abcd causal suite), never discovered files.
     return "ARMED", unit_tests.main_check
 
 
@@ -104,7 +108,7 @@ LEG_TABLE = [
     ("3", "QA VERIFIER / DevOps wires", "CV reproducibility -- shipped helm/validation/engine reproduces QA's audited numbers", check_leg_3),
     ("G", "FinOps PARTIAL / DevOps wires", "spend guard block-on-breach", check_leg_g),
     ("lint/type-check", "DevOps/B3", "ruff+mypy", check_lint_typecheck),
-    ("unit tests", "DevOps/B3", "stdlib unittest -- tests/test_massive_key_resolution.py only", check_unit_tests),
+    ("unit tests", "DevOps/B3", "stdlib unittest -- the 2 suites named in legs/unit_tests.py SUITES", check_unit_tests),
     ("C", "Legal HUMAN", "compliance", check_leg_c),
 ]
 
