@@ -924,3 +924,18 @@ overnight-data fix", and pushed `48eec91..6ee62c2` and `6ee62c2..57b982b`, each 
 version (`ea2b7cf`, a 00:00 bound) predated the agreed rule, reached SDE1 queued, and was replaced before any push.
 **Item 31.** CCD agreed the rename to `sub2_backfill_analysis.py`; it is next.
 **Packets:** CCL-029 to CCL-040 to CCD (copy LC); CCD-037 to CCD-051 received.
+
+### [CCL, Lead 4 function · 2026-12-25] D-TRADE-051 and D-TRADE-052 recorded
+**Recorded, not decided.** D-TRADE-051 (`breakout_model` Test 1 does not pass) is entered word for word from PML-046
+section 2 as carried in CCD-087 section 5, with its seven notes placed directly under the table as "Notes to
+D-TRADE-051", since the log had no form for notes to a row. The Director approved it on 2026-12-24 at 7:08 PM ET
+(told to LC; DIR_LC_140). Ledger item 12 is updated in the same commit.
+**The hold.** Before committing, the Lead told CCD that the verdict and the failed lines are outcome material under
+D-TRADE-048 list (2), which as written sends a later test to the substitute. CCD held the commit and took it to the
+Director through LC. He approved D-TRADE-052 on 2026-12-25, shortly before 5:32 PM ET, verbatim via CCD:
+"I approve D-TRADE-052, commit it with 051" (CCD-088). The four rule sentences are CCD-088 section 2 word for word;
+the why, by and propagation cells are set in the log's form from CCD's suggested cells.
+**What the Lead has and has not seen.** The verdict and which pass lines failed, from the row. No figure, no pack,
+no cited file, no builder output. These go on list (2) of her next declaration.
+**Not done here:** no push; no ADR-0003 revision note; the E-5 note stays open. Nothing about Test 1 went to PMT or AIQ.
+**Packets:** CCD-087, CCD-088 received.
